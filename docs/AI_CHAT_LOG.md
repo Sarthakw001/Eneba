@@ -1,0 +1,68 @@
+# AI chat log
+
+**Full original conversation (prompts and responses):** _paste the shared Claude chat link here_
+(In Claude: open the chat → Share → copy link.)
+
+Below is the conversation as text: my prompts word for word, the agent's messages to me, and a log of the work it did between messages.
+
+---
+
+## Prompt 1 (Sarthak)
+
+> *(attached: Eneba_Internship_Assignment.pdf)*
+>
+> Study this in detail , and implement it all end to end from scratch to complete working system, do all things on your own , give me final completed version, i will review it and change it later, treat it as new thing, use symphony and maria db, i will create a new repo will give you right , you do everything
+
+## Agent message
+
+> Starting the full build now: Symfony (PHP) + MariaDB backend, React + TypeScript frontend, in Eneba style.
+>
+> One small thing would help: my workspace can't reach **repo.packagist.org** (where Composer downloads PHP packages). If you can, please allow `repo.packagist.org` in claude.ai → Settings → Capabilities (allowed domains). Not a blocker — I'm working around it by pulling the packages from GitHub — but with packagist I can also generate a proper `composer.lock` for you.
+
+## Work log
+
+1. **Read the assignment** (both pages, plus the flow diagram: Homepage/Search → Product page → Cart → Checkout (sign-in required) → Payment → Order and key).
+2. **Workspace setup.** PHP 8.3, Node 22 were present. Installed MariaDB 10.11, created `eneba` and `eneba_test` databases. Packagist was blocked, so I wrote a small helper that resolves Composer dependencies from GitHub tags and installs them as local path repositories (workspace only, not part of the project). Pinned Symfony 7.4 LTS and PHP-8.3-compatible Doctrine versions.
+3. **Design research.** Opened eneba.com in the browser and read computed styles: body `#4618AC`, font `metropolis`, nav bar `rgba(0,0,0,.25)`, product cards `#1F0A4D`, filter panels `#5825CC`, yellow `#FAD318`, region teal `#23C299`, discount lime `#84E916`, muted text `#B3AAC9`, square corners, 1200px content width. Looked at the homepage, store and product page layouts.
+4. **Backend.**
+   - Entities: User, ApiToken, Platform, Region, Genre, Product, Seller, Offer, ProductKey, Order, OrderItem, Banner, HomepageBlock, SearchLog. Prices in cents. First migration generated with Doctrine Migrations.
+   - Token auth with Symfony's `access_token` authenticator; tokens stored as SHA-256 hashes; login rate limiter; JSON entry point and error handler.
+   - Catalog read model in SQL (DBAL) with filters, 7 sorts, paging and facet counts that ignore their own filter.
+   - Fuzzy search: normalizer, Damerau-Levenshtein matcher with prefix/contains/typo scores, aliases, compact matching, "did you mean".
+   - Homepage: layout table + 7 tagged provider services, each with its own data source.
+   - Checkout: cart quote, order creation with `SELECT … FOR UPDATE` key reservation (offers locked in id order), payment with order row lock (no double charge), cancel, expiry + console command, key reveal.
+   - Simulated payment gateway with Luhn check and Stripe-like test cards.
+   - Generated SVG covers and banner art (no copyrighted images).
+   - `app:seed`: 66 games in editions, DLC, gift cards, points, subscriptions, software → 149 products, 10 sellers, ~750 offers, ~8800 keys, banners, homepage blocks, search history, demo user with 2 paid orders.
+5. **Backend checks.** curl tests for every endpoint. Found and fixed: dates compared in two time zones (forced UTC in PHP and in the DB session). Wrote 30 PHPUnit tests (unit + API tests on MariaDB); expected API errors are no longer logged as crashes.
+6. **Frontend.** Vite + React 19 + TypeScript, React Router, TanStack Query, Metropolis font. API client with typed endpoints, auth/cart/toast state, header with search suggestions (keyboard support), store with filters in the URL, product page with offers, cart, checkout steps, payment with countdown and test cards, order page with key reveal/copy, order history, login/register, 404, mobile layout.
+7. **Frontend checks.** Headless Chrome screenshots of every page and a scripted purchase. Found and fixed: effect returning a Promise (crash), cover text under the platform strip, all category links highlighted, success banner lost after redirect, typo "witchr" matching "Switch" (search index now separates the name from platform words).
+8. **Deployment.** Dockerfile (React build + PHP 8.3 + Apache in one image, optional built-in MariaDB for a zero-config demo), docker-compose with MariaDB 11.4, Render blueprint, GitHub Actions CI. Ran the same Apache/PHP config locally in production mode and repeated the browser purchase against it.
+9. **Docs.** README (setup on Mac, deploy, architecture, data model, search, checkout, API, scope decisions), this log, AI usage notes.
+
+---
+
+## Prompt 2 (Sarthak)
+
+> how to get maria db for the data that last
+
+## Work log
+
+1. Checked the current free options. Aiven's free MySQL plan is being retired, so it is not an option. MariaDB Cloud has a free serverless database (with a monthly compute limit), which needs TLS and an IP allowlist.
+2. Added optional TLS for the database: `DATABASE_SSL_CA` turns on encrypted connections with certificate checking (`src/Doctrine/DatabaseTlsMiddleware.php`). Tested against a local MariaDB with a TLS-only user: no TLS → refused, right CA → TLSv1.3 connection, untrusted CA → refused.
+3. `/api/health` no longer touches the database by default (`?deep=1` does), so Render's frequent health checks do not keep a serverless database awake and use up its free hours.
+4. The start-up script now creates the database if it does not exist.
+5. README: step-by-step "Keep your data" guide for MariaDB Cloud + Render.
+
+---
+
+## Prompt 3 (Sarthak)
+
+> Eneba name of repo push everything , make everything ready so i can pull from github and first test in local, then will set up to deploy on real, for submission to enaba
+
+## Work log
+
+1. Connected the GitHub repo `Sarthakw001/eneba` and kept its LICENSE.
+2. Added `scripts/setup-mac.sh` (one-time setup with Homebrew: PHP, Composer, MariaDB, Node, database + user, packages, demo data) and `scripts/start-dev.sh` (starts API and React together).
+3. CI on GitHub Actions: backend tests on PHP 8.3 + MariaDB 11.4 (and saves the resolved `composer.lock`), frontend lint + build, and a Docker job that builds the image, starts it and runs smoke checks.
+4. Pushed in small commits: backend, frontend, deployment, docs.

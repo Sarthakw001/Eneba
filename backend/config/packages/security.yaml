@@ -1,0 +1,39 @@
+security:
+    password_hashers:
+        App\Entity\User: 'auto'
+
+    providers:
+        app_user_provider:
+            entity:
+                class: App\Entity\User
+                property: email
+
+    firewalls:
+        dev:
+            pattern: ^/_(profiler|wdt)
+            security: false
+        api:
+            pattern: ^/api
+            stateless: true
+            provider: app_user_provider
+            # Built-in Symfony authenticator for "Authorization: Bearer <token>"
+            access_token:
+                token_handler: App\Security\ApiTokenHandler
+                failure_handler: App\Security\TokenFailureHandler
+            entry_point: App\Security\JsonEntryPoint
+
+    # Public: catalog, search, homepage, product pages, cart quote, register/login.
+    # Signed-in only: checkout (orders) and account.
+    access_control:
+        - { path: ^/api/orders, roles: ROLE_USER }
+        - { path: ^/api/auth/(me|logout), roles: ROLE_USER }
+
+when@test:
+    security:
+        password_hashers:
+            # Fast hashing in tests only.
+            App\Entity\User:
+                algorithm: auto
+                cost: 4
+                time_cost: 3
+                memory_cost: 10

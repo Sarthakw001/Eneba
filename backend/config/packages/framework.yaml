@@ -1,0 +1,26 @@
+framework:
+    secret: '%env(APP_SECRET)%'
+    http_method_override: false
+    handle_all_throwables: true
+    php_errors:
+        log: true
+    router:
+        utf8: true
+    # Login is protected from password guessing (see AuthController).
+    rate_limiter:
+        login:
+            policy: sliding_window
+            limit: 10
+            interval: '1 minute'
+
+when@prod:
+    framework:
+        router:
+            strict_requirements: null
+
+when@test:
+    framework:
+        test: true
+        rate_limiter:
+            login:
+                policy: no_limit

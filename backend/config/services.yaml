@@ -1,0 +1,21 @@
+parameters:
+    # How long keys stay reserved for a pending order before they go back to stock.
+    app.reservation_minutes: 15
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        bind:
+            int $reservationMinutes: '%app.reservation_minutes%'
+
+    App\:
+        resource: '../src/'
+        exclude:
+            - '../src/Entity/'
+            - '../src/Enum/'
+            - '../src/Kernel.php'
+
+    App\EventSubscriber\CorsSubscriber:
+        arguments:
+            $allowedOriginPattern: '%env(CORS_ALLOW_ORIGIN)%'

@@ -1,0 +1,22 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# One free web service built from the Dockerfile (React + Symfony in one image).
+#
+# Database:
+#   - Leave DATABASE_URL empty -> the container starts its own MariaDB (demo mode, data resets on restart).
+#   - Or set DATABASE_URL to an external MariaDB so data lasts (see README, "Keep your data"), e.g.
+#     mysql://USER:PASSWORD@HOST:PORT/eneba?serverVersion=11.4.2-MariaDB&charset=utf8mb4
+#     and DATABASE_SSL_CA=/etc/ssl/certs/ca-certificates.crt if the database needs TLS.
+services:
+  - type: web
+    name: keyverse-marketplace
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL_CA
+        sync: false

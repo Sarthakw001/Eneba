@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  backend:
+    name: Backend tests (PHP 8.3 + MariaDB)
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: "mysql://root:root@127.0.0.1:3306/eneba?serverVersion=11.4.2-MariaDB&charset=utf8mb4"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: intl, pdo_mysql, mbstring
+          tools: composer:v2
+      - run: composer install --no-interaction --prefer-dist --no-scripts
+      - run: php bin/console lint:container
+      - run: php bin/console doctrine:schema:validate --skip-sync
+      - run: vendor/bin/phpunit
+      # Keep the resolved package versions, so composer.lock can be committed.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: composer-lock
+          path: backend/composer.lock
+
+  frontend:
+    name: Frontend build (React + TypeScript)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  docker:
+    name: Docker image smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t keyverse .
+      - name: Start the container (built-in MariaDB demo mode)
+        run: docker run -d --name app -p 8080:8080 keyverse
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 60); do curl -sf http://localhost:8080/api/health && break; sleep 3; done
+          curl -sf "http://localhost:8080/api/health?deep=1" | grep -q '"database":"ok"'
+          curl -sf "http://localhost:8080/api/products?q=eldn%20ring" | grep -q 'Elden Ring'
+          curl -sf "http://localhost:8080/api/homepage/blocks/best-sellers" | grep -q 'products'
+          curl -sf http://localhost:8080/ | grep -q '<div id="root">'
+          curl -sf http://localhost:8080/store | grep -q '<div id="root">'
+          curl -sf -o /dev/null http://localhost:8080/media/covers/elden-ring-pc-steam-key-global.svg
+          echo "All smoke checks passed"
+      - name: Container logs
+        if: always()
+        run: docker logs app

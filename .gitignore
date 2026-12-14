@@ -1,0 +1,21 @@
+# Backend
+/backend/vendor/
+/backend/var/
+/backend/.env.local
+/backend/.env.*.local
+/backend/.phpunit.cache/
+/backend/composer.local.json
+/backend/composer.local.lock
+/backend/public/index.html
+/backend/public/assets/
+/backend/public/favicon.svg
+
+# Frontend
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.env.local
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

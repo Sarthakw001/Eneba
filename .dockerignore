@@ -1,0 +1,9 @@
+**/node_modules
+**/.git
+frontend/dist
+backend/vendor
+backend/var
+backend/.env.local
+backend/composer.local.json
+backend/composer.local.lock
+backend/.phpunit.cache

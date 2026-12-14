@@ -1,5 +1,7 @@
 # keyverse – an Eneba-style game key marketplace
 
+[![CI](https://github.com/Sarthakw001/Eneba/actions/workflows/ci.yml/badge.svg)](https://github.com/Sarthakw001/Eneba/actions/workflows/ci.yml)
+
 A marketplace web app for digital game keys, gift cards and subscriptions, built for the **Eneba Intern Assignment 2027**.
 Many sellers offer the same product, the buyer compares their offers, pays (simulated) and gets the digital key right away.
 
@@ -93,6 +95,8 @@ npm run dev
 
 Vite sends `/api` calls to Symfony on port 8000, so no CORS setup is needed.
 If your MariaDB uses other credentials, put your own `DATABASE_URL` in `backend/.env.local`.
+
+The first `composer install` creates `backend/composer.lock`. Commit it, so every install (and the Docker image) uses the same package versions.
 
 ### Tests
 

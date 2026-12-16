@@ -45,9 +45,20 @@ final class CoverArtTest extends TestCase
         }
     }
 
+    public function testMonthsUseASmallerFontThanBefore(): void
+    {
+        // The old covers drew "12 Months" at 54px, which was wider than the card.
+        $svg = (new CoverArt())->cover('ps-plus', 'PlayStation Plus Essential 12 Months PSN Key EUROPE', 'subscription', 'PlayStation Network');
+        self::assertMatchesRegularExpression('/font-size="(\d+)"[^>]*>12 Months</', $svg);
+        preg_match('/font-size="(\d+)"[^>]*>12 Months</', $svg, $m);
+        self::assertLessThanOrEqual(40, (int) $m[1]);
+        self::assertLessThanOrEqual(192, CoverArt::estimateWidth('12 Months', (float) $m[1]));
+    }
+
     public function testValueAndUnit(): void
     {
-        self::assertSame(['12', 'MONTHS'], CoverArt::valueAndUnit('PlayStation Plus Essential 12 Months'));
+        self::assertSame(['12 Months', ''], CoverArt::valueAndUnit('PlayStation Plus Essential 12 Months'));
+        self::assertSame(['3 Months', ''], CoverArt::valueAndUnit('Xbox Game Pass Ultimate 3 Months'));
         self::assertSame(['€20', 'GIFT CARD'], CoverArt::valueAndUnit('Steam Wallet Gift Card 20 EUR'));
         self::assertSame(['2,800', 'V-BUCKS'], CoverArt::valueAndUnit('Fortnite 2800 V-Bucks'));
         self::assertSame(['2,800', 'FC POINTS'], CoverArt::valueAndUnit('EA SPORTS FC 25 2800 FC Points'));

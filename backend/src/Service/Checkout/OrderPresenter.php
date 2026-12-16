@@ -5,6 +5,7 @@ namespace App\Service\Checkout;
 use App\Entity\Order;
 use App\Entity\ProductKey;
 use App\Enum\OrderStatus;
+use App\Service\Media\MediaUrl;
 
 /** Order -> JSON. Keys are only included for paid orders, and stay hidden until revealed. */
 final class OrderPresenter
@@ -17,7 +18,7 @@ final class OrderPresenter
             'items' => array_map(static fn ($item) => [
                 'productSlug' => $item->getProduct()->getSlug(),
                 'productTitle' => $item->getProductTitle(),
-                'coverUrl' => $item->getProduct()->getCoverUrl(),
+                'coverUrl' => MediaUrl::versioned($item->getProduct()->getCoverUrl()),
                 'platform' => $item->getProduct()->getPlatform()->getName(),
                 'activationHint' => $item->getProduct()->getPlatform()->getActivationHint(),
                 'region' => $item->getProduct()->getRegion()->getName(),
@@ -38,7 +39,7 @@ final class OrderPresenter
         return self::base($order) + [
             'itemCount' => array_sum(array_map(static fn ($i) => $i->getQuantity(), $items)),
             'titles' => array_map(static fn ($i) => $i->getProductTitle(), $items),
-            'coverUrl' => $first?->getProduct()->getCoverUrl(),
+            'coverUrl' => MediaUrl::versioned($first?->getProduct()->getCoverUrl()),
         ];
     }
 

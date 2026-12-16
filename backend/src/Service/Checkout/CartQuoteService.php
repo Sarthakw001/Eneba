@@ -3,6 +3,7 @@
 namespace App\Service\Checkout;
 
 use App\Repository\OfferRepository;
+use App\Service\Media\MediaUrl;
 
 /**
  * The cart lives in the browser (so guests can use it too), but prices and stock
@@ -46,7 +47,7 @@ class CartQuoteService
                 'product' => [
                     'slug' => $product->getSlug(),
                     'title' => $product->getTitle(),
-                    'coverUrl' => $product->getCoverUrl(),
+                    'coverUrl' => MediaUrl::versioned($product->getCoverUrl()),
                     'platform' => $product->getPlatform()->getName(),
                     'region' => $product->getRegion()->getName(),
                     'msrpCents' => $product->getMsrpCents(),

@@ -2,12 +2,31 @@
 
 namespace App\Tests\Functional;
 
+use App\Service\Media\CoverArt;
+
 final class CatalogTest extends ApiTestCase
 {
     public function testHealth(): void
     {
         self::assertSame('ok', $this->api('GET', '/api/health')['status']);
         self::assertSame('ok', $this->api('GET', '/api/health?deep=1')['database']);
+    }
+
+    public function testCoverUrlsCarryTheArtVersion(): void
+    {
+        // A new art version must change every picture URL, so browsers do not show old cached covers.
+        $data = $this->api('GET', '/api/products?perPage=3');
+        foreach ($data['items'] as $item) {
+            self::assertStringEndsWith('.svg?v='.CoverArt::VERSION, $item['coverUrl']);
+        }
+
+        $this->client->request('GET', $data['items'][0]['coverUrl']);
+        self::assertSame(200, $this->httpStatus());
+        self::assertStringContainsString('immutable', (string) $this->client->getResponse()->headers->get('Cache-Control'));
+
+        // Old links without the version are checked again by the browser every time.
+        $this->client->request('GET', strtok($data['items'][0]['coverUrl'], '?'));
+        self::assertStringContainsString('must-revalidate', (string) $this->client->getResponse()->headers->get('Cache-Control'));
     }
 
     public function testNavigationHasCategoryGroups(): void

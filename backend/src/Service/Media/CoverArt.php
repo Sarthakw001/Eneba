@@ -21,6 +21,12 @@ final class CoverArt
         ['#00b09b', '#96c93d'], ['#4568dc', '#b06ab3'], ['#e65c00', '#f9d423'], ['#232526', '#414345'],
     ];
 
+    /**
+     * Raise this number whenever the drawing changes. It is added to the picture URLs
+     * (see MediaUrl), so browsers do not keep showing old covers from their cache.
+     */
+    public const VERSION = '3';
+
     private int $seed = 1;
 
     public function cover(string $slug, string $title, string $typeLabel, string $platformName): string
@@ -118,25 +124,28 @@ SVG;
     }
 
     /**
-     * Gift cards, points and subscriptions: a card with the brand, a big value and a small unit,
-     * e.g. "PlayStation Network" / "12" / "MONTHS". Every line is sized to fit inside the card.
+     * Gift cards, points and subscriptions: a card with the brand and the value, e.g.
+     * "PlayStation Network" / "12 Months", or "Steam" / "€20" / "GIFT CARD".
+     * Every line gets a font size that fits inside the card, so nothing runs out of it.
      */
     private function giftCardFace(string $title, string $platformName): string
     {
         [$value, $unit] = self::valueAndUnit($title);
+        // Without a unit line the value sits a bit lower, in the middle of the card.
+        $valueY = '' === $unit ? 232 : 222;
 
         // Card: x 34..266. Text area inside it: x 54..246 (192 wide).
         return '<rect x="34" y="112" width="232" height="160" rx="14" fill="#fff" fill-opacity="0.16" stroke="#fff" stroke-opacity="0.5" stroke-width="2"/>'
             // Same brand size on every card; only very long names get smaller.
             .$this->text(54, 150, $platformName, self::fitSize($platformName, 192, 18, 12), 192, 800)
-            .$this->text(54, 222, $value, self::fitSize($value, 192, 60, 28), 192, 900)
-            .$this->text(54, 252, $unit, self::fitSize($unit, 192, 17, 11, 2), 192, 800, 2, 0.85)
+            .$this->text(54, $valueY, $value, self::fitSize($value, 192, 48, 24), 192, 900)
+            .$this->text(54, 252, $unit, self::fitSize($unit, 192, 16, 11, 2), 192, 800, 2, 0.85)
             .$this->text(34, 318, 'DIGITAL CODE', 16, 232, 800, 2, 0.8);
     }
 
     /**
      * Splits a product title into a short value and its unit for the card face.
-     * "Steam Wallet Gift Card 20 EUR" -> ["€20", "GIFT CARD"], "... 12 Months" -> ["12", "MONTHS"],
+     * "Steam Wallet Gift Card 20 EUR" -> ["€20", "GIFT CARD"], "... 12 Months" -> ["12 Months", ""],
      * "Fortnite 2800 V-Bucks" -> ["2,800", "V-BUCKS"].
      *
      * @return array{0: string, 1: string}
@@ -149,7 +158,8 @@ SVG;
             return [$symbol.$m[1], 'GIFT CARD'];
         }
         if (preg_match('/(\d+)\s*(Months?|Days?)\b/i', $title, $m)) {
-            return [$m[1], strtoupper($m[2])];
+            // One line, e.g. "12 Months", in a smaller font that fits the card.
+            return [$m[1].' '.ucfirst(strtolower($m[2])), ''];
         }
         if (preg_match('/([\d,]+)\s*((?:FC\s+)?Points|Coins|Robux|V-Bucks|VP)\b/i', $title, $m)) {
             return [number_format((int) str_replace(',', '', $m[1])), strtoupper($m[2])];

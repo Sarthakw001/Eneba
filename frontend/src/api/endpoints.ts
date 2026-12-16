@@ -1,11 +1,11 @@
 import { apiFetch } from './client'
 import type {
   AuthResponse, CardForm, CartLine, CartQuote, CatalogResponse, HomepageBlockResponse, HomepageLayoutBlock,
-  NavLink, Order, OrderSummary, ProductResponse, SuggestResponse, User, DigitalKey,
+  NavigationResponse, Order, OrderSummary, ProductResponse, SuggestResponse, User, DigitalKey,
 } from './types'
 
 export const api = {
-  navigation: () => apiFetch<{ links: NavLink[] }>('/api/navigation'),
+  navigation: () => apiFetch<NavigationResponse>('/api/navigation'),
 
   homepageLayout: () => apiFetch<{ blocks: HomepageLayoutBlock[] }>('/api/homepage'),
   homepageBlock: <T>(key: string) => apiFetch<HomepageBlockResponse<T>>(`/api/homepage/blocks/${encodeURIComponent(key)}`),

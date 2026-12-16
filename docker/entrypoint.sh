@@ -28,12 +28,22 @@ if [ -z "$APP_SECRET" ]; then
     export APP_SECRET="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 fi
 
-# Wait for the database (managed databases can take a moment to accept connections).
+# Wait for the database (managed databases can take a moment to accept connections,
+# and a serverless database may need a few seconds to wake up).
+DB_READY=0
 for i in $(seq 1 30); do
-    php bin/console dbal:run-sql "SELECT 1" > /dev/null 2>&1 && break
+    if php bin/console dbal:run-sql "SELECT 1" > /dev/null 2>&1; then
+        DB_READY=1
+        break
+    fi
     echo "[entrypoint] waiting for the database ($i)..."
     sleep 2
 done
+if [ "$DB_READY" != "1" ]; then
+    # Show the real reason once (wrong password, IP not allowed, TLS problem...). The password is not printed.
+    echo "[entrypoint] the database is still not reachable. Last error:"
+    php bin/console dbal:run-sql "SELECT 1" 2>&1 | grep -v '^\s*$' | head -n 8 || true
+fi
 
 # Create the database if the user is allowed to (managed services often give you only a user).
 php bin/console doctrine:database:create --if-not-exists > /dev/null 2>&1 || true

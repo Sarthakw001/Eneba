@@ -1,6 +1,7 @@
 doctrine:
     dbal:
-        url: '%env(resolve:DATABASE_URL)%'
+        # No "resolve:" here: a URL-encoded password (for example %3A) must not be read as a %parameter%.
+        url: '%env(DATABASE_URL)%'
         profiling_collect_backtrace: '%kernel.debug%'
         options:
             # PDO::MYSQL_ATTR_INIT_COMMAND: use UTC in SQL (NOW(), CURRENT_DATE) like in PHP.

@@ -66,3 +66,33 @@ Below is the conversation as text: my prompts word for word, the agent's message
 2. Added `scripts/setup-mac.sh` (one-time setup with Homebrew: PHP, Composer, MariaDB, Node, database + user, packages, demo data) and `scripts/start-dev.sh` (starts API and React together).
 3. CI on GitHub Actions: backend tests on PHP 8.3 + MariaDB 11.4 (and saves the resolved `composer.lock`), frontend lint + build, and a Docker job that builds the image, starts it and runs smoke checks.
 4. Pushed in small commits: backend, frontend, deployment, docs.
+
+---
+
+## Prompt 4 (Sarthak)
+
+> *(screenshot of the "Subscriptions" rail: "12 Months" runs out of the card on the covers)*
+> issue with these font size fix this, and initiate a merge request
+
+## Work log
+
+1. Found the cause: the generated card covers used a fixed 54px font for the value, so "12 Months" was wider than the card.
+2. The card face now shows a big value and a small unit on its own line ("12" / "MONTHS", "€20" / "GIFT CARD", "2,800" / "V-BUCKS").
+3. Every text line on a cover gets a font size that fits its space, based on the letter widths of the fallback fonts. If a text is still too wide at the smallest size, SVG `textLength` squeezes it in, so it can never overflow. Game titles use the same rule, and a short last word ("II") stays on the line above.
+4. Rendered all gift card, points, subscription and some long game covers in Chrome to check them by eye, and added `CoverArtTest` (every text must stay inside the card or the cover).
+5. Opened a pull request with the fix.
+
+---
+
+## Prompt 5 (Sarthak)
+
+> *(screenshot of the header)* also this button at the left most end is not working fix, this also, and raise a PR, i will review it
+
+## Work log
+
+1. The "Categories" button was only a link to `/store` (the same as "All products"), so it seemed to do nothing.
+2. Made it a real button that opens a categories menu with product types, platforms and genres and their product counts. The data comes from `/api/navigation` (new `categories` field).
+3. The menu closes on a choice, a second click, Escape, a click outside or a page change. Keyboard and screen reader friendly (`aria-expanded`, `aria-controls`), responsive.
+4. Checked it with a browser test (open, choose, toggle, Escape, outside click, back button, keyboard, phone) and an API test, then opened a second pull request.
+
+(This log entry is in the first pull request, so the two pull requests do not conflict on this file.)

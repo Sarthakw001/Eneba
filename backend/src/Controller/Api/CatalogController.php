@@ -9,6 +9,7 @@ use App\Repository\ProductRepository;
 use App\Service\Catalog\CatalogFilters;
 use App\Service\Catalog\CatalogQuery;
 use App\Service\Catalog\ProductCardPresenter;
+use App\Service\Media\MediaUrl;
 use App\Service\Search\ProductSearch;
 use App\Service\Search\TextNormalizer;
 use Doctrine\DBAL\Connection;
@@ -124,7 +125,7 @@ final class CatalogController
                 'type' => $product->getType()->value,
                 'typeLabel' => $product->getType()->label(),
                 'description' => $product->getDescription(),
-                'coverUrl' => $product->getCoverUrl(),
+                'coverUrl' => MediaUrl::versioned($product->getCoverUrl()),
                 'developer' => $product->getDeveloper(),
                 'publisher' => $product->getPublisher(),
                 'releaseDate' => $product->getReleaseDate()?->format('Y-m-d'),

@@ -96,3 +96,18 @@ Below is the conversation as text: my prompts word for word, the agent's message
 4. Checked it with a browser test (open, choose, toggle, Escape, outside click, back button, keyboard, phone) and an API test, then opened a second pull request.
 
 (This log entry is in the first pull request, so the two pull requests do not conflict on this file.)
+
+---
+
+## Prompt 6 (Sarthak)
+
+> *(screenshot of the PS Plus 12 Months product page: the cover still shows a big "12 Months" running out of the card)*
+> these months font are still going out of box, i asked to reduce the font size, also check whereever month is used same issue is there
+
+## Work log
+
+1. The server already sent the fixed cover, but the browser showed the **old picture from its cache**: covers were cached for one day under the same URL, so the merged fix was not visible.
+2. Cache fix: picture URLs from the API now carry the art version (`/media/covers/x.svg?v=3`, see `MediaUrl` and `CoverArt::VERSION`). Raising the version changes every URL, so browsers load the new pictures at once. Versioned URLs are cached for a year; old URLs without a version are re-checked every time (ETag, `304 Not Modified`).
+3. Smaller font, as asked: subscriptions now show **"12 Months" on one line in a smaller font** (about 36px instead of 54px) that fits inside the card. Gift cards and points keep the value with a small unit line.
+4. Checked every place where these covers appear: homepage Subscriptions rail, store, both product pages (12 and 3 months), search suggestions and cart. Also fixed the breadcrumb on product pages: long titles were cut off without "…".
+5. Tests: font size for "12 Months", versioned URLs and cache headers. Opened a pull request.

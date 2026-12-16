@@ -2,6 +2,8 @@
 
 namespace App\Service\Catalog;
 
+use App\Service\Media\MediaUrl;
+
 /** Turns a catalog row into the JSON "product card" that the frontend shows in grids and rails. */
 final class ProductCardPresenter
 {
@@ -15,7 +17,7 @@ final class ProductCardPresenter
             'slug' => $row['slug'],
             'title' => $row['title'],
             'type' => $row['type'],
-            'coverUrl' => $row['cover_url'],
+            'coverUrl' => MediaUrl::versioned($row['cover_url']),
             'platform' => ['slug' => $row['platform_slug'], 'name' => $row['platform_name']],
             'region' => ['slug' => $row['region_slug'], 'name' => $row['region_name']],
             'priceCents' => $price,

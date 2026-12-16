@@ -5,6 +5,7 @@ namespace App\Service\Homepage\Provider;
 use App\Entity\Banner;
 use App\Entity\HomepageBlock;
 use App\Service\Homepage\BlockProviderInterface;
+use App\Service\Media\MediaUrl;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
@@ -44,7 +45,7 @@ final class BannersProvider implements BlockProviderInterface
                 'subtitle' => $banner->getSubtitle(),
                 'ctaLabel' => $banner->getCtaLabel(),
                 'ctaUrl' => $banner->getCtaUrl(),
-                'imageUrl' => $banner->getImageUrl(),
+                'imageUrl' => MediaUrl::versioned($banner->getImageUrl()),
             ];
         }
 

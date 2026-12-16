@@ -15,7 +15,7 @@ Many sellers offer the same product, the buyer compares their offers, pays (simu
   |---|---|---|---|
   | Buyer | `demo@eneba.test` | `demo12345` | Shop, pay, reveal and refund keys |
   | Seller | `seller@eneba.test` | `seller12345` | Seller dashboard of the shop "PixelPeak" |
-  | Admin | `admin@eneba.test` | `admin12345` | Admin panel |
+  | Admin | `admin@eneba.test` | `admin12345` locally (on the live demo: ask me) | Admin panel |
 
   Or create your own account: every account can open a seller shop.
 - **Test card:** `4242 4242 4242 4242`, any future date, any CVC
@@ -132,30 +132,34 @@ Any future expiry date and any 3-digit CVC. The payment page has buttons that fi
 
 ---
 
-## Deploy for free (Render)
+## Deploy for free: Vercel + Render + MariaDB Cloud
 
-The repo has a `Dockerfile` that builds **one image with everything** (React build + Symfony API + Apache), and a `render.yaml` blueprint.
+```mermaid
+flowchart LR
+    U[Browser] -->|React app| V[Vercel<br/>frontend/]
+    U -->|/api calls, HTTPS| R[Render free web service<br/>Docker: Symfony + Apache]
+    R -->|TLS| M[(MariaDB Cloud<br/>free serverless)]
+```
 
-1. Push the repo to GitHub.
-2. On [render.com](https://render.com): **New → Blueprint**, pick the repo. Render reads `render.yaml`.
-3. Leave `DATABASE_URL` and `DATABASE_SSL_CA` empty for now and deploy.
-   The container then starts its own MariaDB and loads the demo data. This works right away, but new accounts and orders are lost when the free instance restarts or sleeps.
-4. To keep data, connect a managed MariaDB (next section).
+| Part | Service | Config in the repo |
+|---|---|---|
+| Frontend (React) | Vercel, Hobby plan | `frontend/vercel.json` |
+| API (Symfony) | Render, free web service | `render.yaml`, `Dockerfile` |
+| Database | MariaDB Cloud, free serverless | `DATABASE_URL` + `DATABASE_SSL_CA` on Render |
 
-Health check: `GET /api/health` (does not touch the database). `GET /api/health?deep=1` also checks the database.
-On the free plan the first request after a quiet period takes about a minute, because the instance wakes up.
+Do the steps in this order, because each one needs an address from the step before.
 
-The frontend can also be deployed alone (for example on Vercel). Set `VITE_API_URL` to the API address and `CORS_ALLOW_ORIGIN` on the backend to the frontend address.
+### 1. Database: MariaDB Cloud
 
-### Keep your data: MariaDB Cloud (free serverless)
+MariaDB Cloud has a free serverless database. It sleeps when nobody uses it and wakes up on the first query. The free one has a monthly compute limit; if it is used up, the database pauses until the next month.
 
-MariaDB Cloud has a free serverless database. It sleeps when nobody uses it and wakes up on the first query. The free one has a monthly compute limit (10 MCU-hours); if it is used up, the database pauses until the next month.
+1. Sign up at [cloud.mariadb.com](https://cloud.mariadb.com) and launch a new **Serverless** service. Pick a region close to Render's Frankfurt (an EU region).
+2. When the service is ready, open **Connect** and note **host, port, user and password**.
 
-1. Sign up at [cloud.mariadb.com](https://cloud.mariadb.com) and click **Launch New Service** → **Serverless**. Pick a region close to your Render region (for example Frankfurt / EU).
-2. When the service is **Healthy**, click **Connect** and copy **host, port, user and password**.
-3. In Render open your service → **Connect** (top right) → **Outbound** tab, and copy the IP ranges.
-4. In MariaDB Cloud open the service → **Manage → Security Access / allowlist**, add those Render IP ranges. Also click **Add my current IP** if you want to look at the data from your Mac.
-5. In Render → **Environment**, set:
+### 2. API: Render
+
+1. On [render.com](https://render.com): **New → Blueprint**, pick this GitHub repo. Render reads `render.yaml` and creates the web service `keyverse-api`.
+2. It asks for two values:
    ```
    DATABASE_URL=mysql://USER:PASSWORD@HOST:PORT/eneba?serverVersion=11.4.2-MariaDB&charset=utf8mb4
    DATABASE_SSL_CA=/etc/ssl/certs/ca-certificates.crt
@@ -163,14 +167,29 @@ MariaDB Cloud has a free serverless database. It sleeps when nobody uses it and 
    - Use the port from the Connect dialog (it is not always 3306).
    - If the password has special characters (`@ : / ? # %`), URL-encode them, e.g. `@` → `%40`.
    - `DATABASE_SSL_CA` turns on TLS (MariaDB Cloud only accepts encrypted connections). The path is the list of trusted certificates inside the Docker image.
-6. Save. Render redeploys. On start the app creates the `eneba` database (if allowed), runs the migrations and loads the demo data once (only when the database is empty).
+3. If the database has an IP allowlist: in Render open the service → **Connect → Outbound** and copy the IP ranges, then add them in MariaDB Cloud (security access / allowlist).
+4. On start the container creates the `eneba` database (if the user may), runs the migrations and loads the demo data once (only when the database is empty).
+5. Render makes a random `ADMIN_PASSWORD` (the password of `admin@eneba.test` on this server). Find it under **Environment**.
 
-Check it: open `https://YOUR-APP.onrender.com/api/health?deep=1` → `{"status":"ok","database":"ok"}`. Register an account, buy something, then use **Manual Deploy → Restart** in Render: the account and order are still there.
+Check: `https://keyverse-api.onrender.com/api/health?deep=1` → `{"status":"ok","database":"ok"}`.
+On the free plan the first request after 15 quiet minutes takes about a minute, because the instance wakes up.
 
-From your Mac you can open the same database with
-`mariadb --host HOST --port PORT --user USER -p --ssl-verify-server-cert eneba`.
+### 3. Frontend: Vercel
 
-Any other MariaDB works the same way: put its address in `DATABASE_URL`, and set `DATABASE_SSL_CA` only if it needs TLS.
+1. On [vercel.com](https://vercel.com): **Add New → Project**, import this repo.
+2. **Root Directory:** `frontend` (Vercel then finds `vercel.json`: Vite build, output `dist`, every page goes to `index.html`).
+3. **Environment variable:** `VITE_API_URL` = the Render address, e.g. `https://keyverse-api.onrender.com`.
+4. Name the project **keyverse**, so its address matches `CORS_ALLOW_ORIGIN` on Render (`^https://keyverse(-[a-z0-9-]+)?\.vercel\.app$`, which also allows preview builds). With another name, change that variable on Render.
+
+Every push to `main` deploys again on both Render and Vercel.
+
+### Without an external database
+
+Leave `DATABASE_URL` empty on Render and the container starts its own MariaDB with the demo data. This works right away, but new accounts and orders are lost when the free instance restarts or sleeps.
+
+### Look at the data from your Mac
+
+`mariadb --host HOST --port PORT --user USER -p --ssl-verify-server-cert eneba` (add your IP to the allowlist first, if there is one).
 
 ---
 
@@ -375,9 +394,9 @@ The assignment says a few features done well beat many small ones. So I spent mo
 | Live updates by polling | Every 10–20 s, with ETags so an unchanged answer is a tiny `304`. Simple and works on any free host | Server-Sent Events or WebSockets (Mercure) for instant pushes |
 | No seller payouts or checks | Sellers get no real money and anyone can open a shop | Payouts, seller identity checks, key validation with the platform |
 | Seller ratings are demo data | New shops show "New seller" | Ratings from buyers after a purchase |
-| Admin role from the seed or a command | No sign-up screen for admins on purpose | Admin user management page |
+| Admin role from the seed or a command | No sign-up screen for admins on purpose. On the server the admin password comes from `ADMIN_PASSWORD` | Admin user management page |
 | Cart in localStorage | Guests can shop without an account | Merge into a server cart on login |
-| Demo mode database on Render | Free and zero setup | Set `DATABASE_URL` to a managed MariaDB (see "Keep your data") |
+| Free hosting plans | No cost for a demo. The API sleeps after 15 quiet minutes (first request then takes about a minute), the database has a monthly limit | Paid instance that never sleeps, bigger database plan |
 | Keys stored as plain text | Demo data only | Encrypt keys at rest (e.g. libsodium) |
 
 ---

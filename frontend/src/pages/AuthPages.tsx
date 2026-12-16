@@ -4,11 +4,14 @@ import { ApiError } from '../api/client'
 import { Icon } from '../components/Icon'
 import { useAuth } from '../state/auth'
 
-/** Made by "php bin/console app:seed". */
+/**
+ * Made by "php bin/console app:seed". On the public site the admin password is set with the
+ * ADMIN_PASSWORD env variable on the server, so it is not shown here.
+ */
 const DEMO_ACCOUNTS = [
   { role: 'Buyer', email: 'demo@eneba.test', password: 'demo12345' },
   { role: 'Seller', email: 'seller@eneba.test', password: 'seller12345' },
-  { role: 'Admin', email: 'admin@eneba.test', password: 'admin12345' },
+  ...(import.meta.env.DEV ? [{ role: 'Admin', email: 'admin@eneba.test', password: 'admin12345' }] : []),
 ]
 
 /** Only allow redirects inside the app (never to another site). */

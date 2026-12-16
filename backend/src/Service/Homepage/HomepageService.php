@@ -23,6 +23,20 @@ class HomepageService
     ) {
     }
 
+    /** @return list<string> names of all block provider services (for the admin panel) */
+    public function providerNames(): array
+    {
+        $names = array_keys($this->providers->getProvidedServices());
+        sort($names);
+
+        return $names;
+    }
+
+    public function displayOf(string $provider): ?string
+    {
+        return $this->providers->has($provider) ? $this->providers->get($provider)->display() : null;
+    }
+
     public function layout(): array
     {
         $out = [];

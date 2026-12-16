@@ -34,8 +34,12 @@ final class SeedCommand extends Command
 {
     public const DEMO_EMAIL = 'demo@eneba.test';
     public const DEMO_PASSWORD = 'demo12345';
+    public const SELLER_EMAIL = 'seller@eneba.test';
+    public const SELLER_PASSWORD = 'seller12345';
+    public const ADMIN_EMAIL = 'admin@eneba.test';
+    public const ADMIN_PASSWORD = 'admin12345';
 
-    private const TABLES = ['product_key', 'order_item', 'purchase_order', 'offer', 'product_genre', 'product', 'seller', 'genre', 'region', 'platform',
+    private const TABLES = ['refund', 'product_key', 'order_item', 'purchase_order', 'offer', 'product_genre', 'product', 'seller', 'genre', 'region', 'platform',
         'banner', 'homepage_block', 'search_log', 'api_token', 'app_user'];
 
     private AsciiSlugger $slugger;
@@ -79,8 +83,14 @@ final class SeedCommand extends Command
         $this->searchLogs();
         $this->searchIndex->invalidate();
         $this->demoUser();
+        $this->staffAccounts();
 
-        $io->success(\sprintf('Seeded %d products, %d offers, %d keys. Demo login: %s / %s', \count($products), \count($offers), $keyCount, self::DEMO_EMAIL, self::DEMO_PASSWORD));
+        $io->success(\sprintf('Seeded %d products, %d offers, %d keys.', \count($products), \count($offers), $keyCount));
+        $io->table(['Role', 'Email', 'Password'], [
+            ['Buyer', self::DEMO_EMAIL, self::DEMO_PASSWORD],
+            ['Seller (PixelPeak)', self::SELLER_EMAIL, self::SELLER_PASSWORD],
+            ['Admin', self::ADMIN_EMAIL, self::ADMIN_PASSWORD],
+        ]);
 
         return Command::SUCCESS;
     }
@@ -329,6 +339,24 @@ final class SeedCommand extends Command
             $order = $this->orders->place($user, [(int) $offerIds[1] => 2]);
             $this->orders->pay($user, $order->getReference(), $card);
         }
+    }
+
+    /** A seller account that manages the demo shop "PixelPeak", and an admin account. */
+    private function staffAccounts(): void
+    {
+        $seller = new User(self::SELLER_EMAIL, 'PixelPeak Team');
+        $seller->setPassword($this->hasher->hashPassword($seller, self::SELLER_PASSWORD));
+        $seller->addRole('ROLE_SELLER');
+        $this->em->persist($seller);
+
+        $admin = new User(self::ADMIN_EMAIL, 'Store Admin');
+        $admin->setPassword($this->hasher->hashPassword($admin, self::ADMIN_PASSWORD));
+        $admin->addRole('ROLE_ADMIN');
+        $this->em->persist($admin);
+
+        $shop = $this->em->getRepository(Seller::class)->findOneBy(['slug' => 'pixelpeak']);
+        $shop?->setUser($seller);
+        $this->em->flush();
     }
 
     private static function keyCode(): string

@@ -24,7 +24,7 @@ class CartQuoteService
 
         foreach ($lines as $offerId => $quantity) {
             $offer = $offers[$offerId] ?? null;
-            if (null === $offer || !$offer->isActive()) {
+            if (null === $offer || !$offer->isActive() || !$offer->getProduct()->isActive()) {
                 $items[] = ['offerId' => $offerId, 'available' => false, 'problem' => 'not_found', 'quantity' => 0, 'requestedQuantity' => $quantity];
                 continue;
             }

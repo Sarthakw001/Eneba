@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, assetUrl } from '../api/client'
@@ -7,7 +7,7 @@ import type { Offer, ProductDetails } from '../api/types'
 import { Breadcrumbs, EmptyState, ErrorState, Spinner } from '../components/Feedback'
 import { Icon } from '../components/Icon'
 import { ProductRail } from '../components/ProductRail'
-import { formatDate, formatPrice, initials, ratingLabel } from '../lib/format'
+import { formatDate, formatPrice, initials, ratingLabel, ratingText } from '../lib/format'
 import { useCart } from '../state/cart'
 import { useToast } from '../state/toast'
 
@@ -19,7 +19,16 @@ export function ProductPage() {
   const toast = useToast()
   const [showGuide, setShowGuide] = useState(false)
 
-  const { data, error, isLoading, refetch } = useQuery({ queryKey: ['product', slug], queryFn: () => api.product(slug) })
+  // Stock and prices change when people buy or sellers upload keys, so ask again every 10 seconds
+  // (only while the tab is visible). The API answers "304 Not Modified" when nothing changed.
+  const { data, error, isLoading, refetch } = useQuery({
+    queryKey: ['product', slug],
+    queryFn: () => api.product(slug),
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: true,
+    staleTime: 5_000,
+  })
+  const changed = useChangedOffers(data?.offers)
 
   if (isLoading) return <div className="container page"><Spinner /></div>
   if (error instanceof ApiError && error.status === 404) {
@@ -97,11 +106,11 @@ export function ProductPage() {
                   <s>{formatPrice(product.msrpCents)}</s> <span className="discount">-{best.discountPercent}%</span>
                 </div>
               )}
-              <div className="buybox__price">{formatPrice(best.priceCents)}</div>
+              <div className={'buybox__price' + (changed.has(best.id) ? ' is-changed' : '')}>{formatPrice(best.priceCents)}</div>
               <div className="buybox__seller">
                 Sold by <strong>{best.seller.name}</strong>
                 {best.seller.verified && <Icon name="checkCircle" size={16} className="text-teal" />}
-                <span className="rating"><Icon name="star" size={14} /> {best.seller.rating.toFixed(2)}</span>
+                <span className="rating"><Icon name="star" size={14} /> {ratingText(best.seller.rating)}</span>
               </div>
               <div className="buybox__actions">
                 <button type="button" className="btn btn--primary btn--block" onClick={() => buyNow(best)}>Buy now</button>
@@ -133,10 +142,13 @@ export function ProductPage() {
       </section>
 
       <section className="product__section" id="offers">
-        <h2 className="section-title section-title--sm"><span className="text-teal">{offers.length}</span> offers</h2>
+        <h2 className="section-title section-title--sm offers__title">
+          <span><span className="text-teal">{offers.length}</span> offers</span>
+          <span className="live" title="Prices and stock update by themselves"><span className="live__dot" /> Live stock</span>
+        </h2>
         <div className="offers">
           {offers.map((offer) => (
-            <OfferRow key={offer.id} offer={offer} product={product} featured={offer.id === bestOfferId} onBuy={() => buyNow(offer)} onAdd={() => addToCart(offer)} />
+            <OfferRow key={offer.id} offer={offer} product={product} featured={offer.id === bestOfferId} changed={changed.has(offer.id)} onBuy={() => buyNow(offer)} onAdd={() => addToCart(offer)} />
           ))}
         </div>
       </section>
@@ -159,9 +171,33 @@ function Feature({ icon, title, accent, children }: { icon: string; title: strin
   )
 }
 
-function OfferRow({ offer, product, featured, onBuy, onAdd }: { offer: Offer; product: ProductDetails; featured: boolean; onBuy: () => void; onAdd: () => void }) {
+/**
+ * Offer ids whose price or stock just changed after a refresh, so the page can flash them.
+ * The set empties itself after 3 seconds.
+ */
+function useChangedOffers(offers: Offer[] | undefined): Set<number> {
+  const previous = useRef<Map<number, string> | null>(null)
+  const [changed, setChanged] = useState<Set<number>>(() => new Set())
+
+  useEffect(() => {
+    if (!offers) return
+    const now = new Map(offers.map((o) => [o.id, `${o.priceCents}:${o.stock}`]))
+    const before = previous.current
+    previous.current = now
+    if (!before) return
+    const ids = new Set([...now].filter(([id, value]) => before.get(id) !== value).map(([id]) => id))
+    if (ids.size === 0) return
+    setChanged(ids)
+    const timer = window.setTimeout(() => setChanged(new Set()), 3000)
+    return () => window.clearTimeout(timer)
+  }, [offers])
+
+  return changed
+}
+
+function OfferRow({ offer, product, featured, changed, onBuy, onAdd }: { offer: Offer; product: ProductDetails; featured: boolean; changed: boolean; onBuy: () => void; onAdd: () => void }) {
   return (
-    <div className={'offer' + (featured ? ' is-featured' : '') + (offer.inStock ? '' : ' is-soldout')}>
+    <div className={'offer' + (featured ? ' is-featured' : '') + (offer.inStock ? '' : ' is-soldout') + (changed ? ' is-changed' : '')}>
       <span className="offer__avatar" style={{ background: offer.seller.avatarColor }}>{initials(offer.seller.name)}</span>
       <div className="offer__seller">
         <div className="offer__name">
@@ -170,8 +206,8 @@ function OfferRow({ offer, product, featured, onBuy, onAdd }: { offer: Offer; pr
           {featured && <span className="tag">Best price</span>}
         </div>
         <div className="offer__rating">
-          <Icon name="star" size={14} className="text-yellow" /> <strong>{offer.seller.rating.toFixed(2)}</strong> {ratingLabel(offer.seller.rating)} rating
-          <span className="muted"> · {offer.seller.reviewsCount.toLocaleString('en')} reviews</span>
+          <Icon name="star" size={14} className="text-yellow" /> <strong>{ratingText(offer.seller.rating)}</strong> {offer.seller.rating > 0 && <>{ratingLabel(offer.seller.rating)} rating</>}
+          {offer.seller.reviewsCount > 0 && <span className="muted"> · {offer.seller.reviewsCount.toLocaleString('en')} reviews</span>}
         </div>
       </div>
       <div className="offer__price">

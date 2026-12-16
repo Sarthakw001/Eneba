@@ -65,6 +65,20 @@ class ProductKey
         $this->soldAt = $at;
     }
 
+    /**
+     * A refunded key that the buyer never revealed goes back on sale.
+     * Nobody has seen it, so it is safe to sell it again.
+     */
+    public function refundToStock(): void
+    {
+        if (KeyStatus::Sold !== $this->status || null !== $this->revealedAt) {
+            throw new \LogicException('Only sold keys that were never revealed can go back to stock.');
+        }
+        $this->status = KeyStatus::Available;
+        $this->orderItem = null;
+        $this->soldAt = null;
+    }
+
     public function reveal(): void
     {
         $this->revealedAt ??= new \DateTimeImmutable();

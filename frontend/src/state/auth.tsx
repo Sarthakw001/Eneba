@@ -11,6 +11,8 @@ interface AuthState {
   login: (email: string, password: string) => Promise<void>
   register: (email: string, password: string, displayName: string) => Promise<void>
   logout: () => Promise<void>
+  /** Replace the signed-in user after the API returned a new copy (new name, new shop). */
+  setUser: (user: User) => void
 }
 
 const AuthContext = createContext<AuthState | null>(null)
@@ -59,11 +61,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setToken(null)
     setUser(null)
-    queryClient.removeQueries({ queryKey: ['orders'] })
-    queryClient.removeQueries({ queryKey: ['order'] })
+    // Forget everything that belonged to this user.
+    for (const key of ['orders', 'order', 'account', 'seller', 'admin']) queryClient.removeQueries({ queryKey: [key] })
   }, [queryClient])
 
-  const value = useMemo(() => ({ user, ready, login, register, logout }), [user, ready, login, register, logout])
+  const value = useMemo(() => ({ user, ready, login, register, logout, setUser }), [user, ready, login, register, logout])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

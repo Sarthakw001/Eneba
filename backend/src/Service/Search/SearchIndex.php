@@ -51,7 +51,8 @@ class SearchIndex
                     (SELECT GROUP_CONCAT(g.name SEPARATOR \' \') FROM product_genre pg JOIN genre g ON g.id = pg.genre_id WHERE pg.product_id = p.id) AS genres
              FROM product p
              JOIN platform pl ON pl.id = p.platform_id
-             JOIN region r ON r.id = p.region_id'
+             JOIN region r ON r.id = p.region_id
+             WHERE p.active = 1'
         );
 
         $docs = [];

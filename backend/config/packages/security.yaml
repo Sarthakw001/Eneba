@@ -22,10 +22,11 @@ security:
                 failure_handler: App\Security\TokenFailureHandler
             entry_point: App\Security\JsonEntryPoint
 
-    # Public: catalog, search, homepage, product pages, cart quote, register/login.
-    # Signed-in only: checkout (orders) and account.
+    # Public: catalog, search, homepage, product pages, cart quote, live feed, register/login.
+    # Admin panel: admins only. Seller dashboard: any signed-in user (the controller checks the shop).
     access_control:
-        - { path: ^/api/orders, roles: ROLE_USER }
+        - { path: ^/api/admin, roles: ROLE_ADMIN }
+        - { path: ^/api/(orders|account|seller), roles: ROLE_USER }
         - { path: ^/api/auth/(me|logout), roles: ROLE_USER }
 
 when@test:

@@ -12,4 +12,6 @@ enum OrderStatus: string
     case Expired = 'expired';
     // Buyer cancelled before paying. Keys went back to stock.
     case Cancelled = 'cancelled';
+    // Every key of a paid order was refunded.
+    case Refunded = 'refunded';
 }

@@ -59,6 +59,23 @@ class Banner
         $this->endsAt = $endsAt;
     }
 
+    public function update(string $placement, string $title, string $subtitle, string $ctaLabel, string $ctaUrl, string $imageUrl, int $position, bool $active, ?\DateTimeImmutable $startsAt, ?\DateTimeImmutable $endsAt): void
+    {
+        $this->placement = $placement;
+        $this->title = $title;
+        $this->subtitle = $subtitle;
+        $this->ctaLabel = $ctaLabel;
+        $this->ctaUrl = $ctaUrl;
+        $this->imageUrl = $imageUrl;
+        $this->position = $position;
+        $this->active = $active;
+        $this->startsAt = $startsAt;
+        $this->endsAt = $endsAt;
+    }
+
+    public function isActive(): bool { return $this->active; }
+    public function getStartsAt(): ?\DateTimeImmutable { return $this->startsAt; }
+    public function getEndsAt(): ?\DateTimeImmutable { return $this->endsAt; }
     public function getId(): ?int { return $this->id; }
     public function getPlacement(): string { return $this->placement; }
     public function getTitle(): string { return $this->title; }

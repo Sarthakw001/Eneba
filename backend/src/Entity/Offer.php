@@ -65,6 +65,19 @@ class Offer
         return $this->active && $this->stock > 0;
     }
 
+    public function changePrice(int $priceCents): void
+    {
+        if ($priceCents < 1) {
+            throw new \LogicException('Price must be positive.');
+        }
+        $this->priceCents = $priceCents;
+    }
+
+    public function setActive(bool $active): void
+    {
+        $this->active = $active;
+    }
+
     public function increaseStock(int $by): void
     {
         $this->stock += $by;

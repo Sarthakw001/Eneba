@@ -5,6 +5,7 @@ namespace App\Service\Checkout;
 use App\Entity\Order;
 use App\Entity\OrderItem;
 use App\Entity\ProductKey;
+use App\Entity\Refund;
 use App\Entity\User;
 use App\Enum\KeyStatus;
 use App\Enum\OrderStatus;
@@ -60,7 +61,7 @@ class OrderService
 
             foreach ($lines as $offerId => $quantity) {
                 $offer = $this->offers->findForUpdate($offerId);
-                if (null === $offer || !$offer->isActive()) {
+                if (null === $offer || !$offer->isActive() || !$offer->getProduct()->isActive()) {
                     $problems[] = ['offerId' => $offerId, 'problem' => 'not_found', 'available' => 0];
                     continue;
                 }
@@ -173,17 +174,89 @@ class OrderService
     public function revealKey(User $user, string $reference, int $keyId): ProductKey
     {
         $order = $this->getForUser($user, $reference);
-        if (OrderStatus::Paid !== $order->getStatus()) {
+        if (!\in_array($order->getStatus(), [OrderStatus::Paid, OrderStatus::Refunded], true)) {
             throw new ApiException(409, 'order_not_paid', 'Keys are available after payment.');
         }
 
+        [, $key] = $this->findKey($order, $keyId);
+        $key->reveal();
+        $this->em->flush();
+
+        return $key;
+    }
+
+    /** Keys can be refunded this many days after payment, if they were never revealed. */
+    public const REFUND_DAYS = 30;
+
+    public static function isRefundable(ProductKey $key, Order $order, ?\DateTimeImmutable $now = null): bool
+    {
+        $now ??= new \DateTimeImmutable();
+
+        return OrderStatus::Paid === $order->getStatus()
+            && KeyStatus::Sold === $key->getStatus()
+            && null === $key->getRevealedAt()
+            && null !== $order->getPaidAt()
+            && $order->getPaidAt() > $now->modify('-'.self::REFUND_DAYS.' days');
+    }
+
+    /**
+     * Instant refund of one key the buyer never revealed (like on Eneba).
+     * The money goes back through the payment gateway and the key goes back on sale,
+     * so the seller's stock goes up by one.
+     */
+    public function refundKey(User $user, string $reference, int $keyId): Order
+    {
+        $order = $this->getForUser($user, $reference);
+
+        [$item, $key] = $this->findKey($order, $keyId);
+        if (null !== $key->getRevealedAt()) {
+            throw new ApiException(409, 'key_revealed', 'This key was already revealed, so it cannot be refunded.');
+        }
+        if (!self::isRefundable($key, $order)) {
+            throw new ApiException(409, 'not_refundable', 'This key can no longer be refunded.');
+        }
+
+        $failure = null;
+        $this->em->wrapInTransaction(function () use ($order, $item, $key, &$failure): void {
+            // Same lock order as everywhere else: order first, then offer.
+            $this->em->refresh($order, LockMode::PESSIMISTIC_WRITE);
+            $this->em->refresh($key);
+            if (!self::isRefundable($key, $order)) {
+                $failure = new ApiException(409, 'not_refundable', 'This key can no longer be refunded.');
+
+                return;
+            }
+            $offer = $key->getOffer();
+            $this->em->refresh($offer, LockMode::PESSIMISTIC_WRITE);
+
+            $result = $this->gateway->refund((string) $order->getPaymentReference(), $item->getUnitPriceCents());
+            if (!$result->success) {
+                $failure = new ApiException(502, 'refund_failed', (string) $result->message);
+
+                return;
+            }
+
+            $this->em->persist(new Refund($item, OrderPresenter::mask($key->getCode()), $item->getUnitPriceCents(), (string) $result->reference));
+            $key->refundToStock();
+            $item->removeKey($key);
+            $offer->increaseStock(1);
+            $order->addRefund($item->getUnitPriceCents());
+        });
+
+        if (null !== $failure) {
+            throw $failure;
+        }
+
+        return $order;
+    }
+
+    /** @return array{0: OrderItem, 1: ProductKey} */
+    private function findKey(Order $order, int $keyId): array
+    {
         foreach ($order->getItems() as $item) {
             foreach ($item->getKeys() as $key) {
                 if ($key->getId() === $keyId) {
-                    $key->reveal();
-                    $this->em->flush();
-
-                    return $key;
+                    return [$item, $key];
                 }
             }
         }

@@ -111,3 +111,21 @@ Below is the conversation as text: my prompts word for word, the agent's message
 3. Smaller font, as asked: subscriptions now show **"12 Months" on one line in a smaller font** (about 36px instead of 54px) that fits inside the card. Gift cards and points keep the value with a small unit line.
 4. Checked every place where these covers appear: homepage Subscriptions rail, store, both product pages (12 and 3 months), search suggestions and cart. Also fixed the breadcrumb on product pages: long titles were cut off without "…".
 5. Tests: font size for "12 Months", versioned URLs and cache headers. Opened a pull request.
+
+---
+
+## Prompt 7 (Sarthak)
+
+> now its working fine, for frontend, now make fully functional software, like dynamic backend, like stock update, and all other things
+
+Claude asked two questions. Sarthak chose **all four** parts (seller dashboard, admin panel, refunds and account, live stock and prices) and **one big pull request**.
+
+## Work log
+
+1. **Seller dashboard** (`/sell`): any user can open a shop (new role `ROLE_SELLER`, `seller.user_id`). Sellers list a product, set a price, paste keys (stock goes up in the same transaction, repeated codes are skipped, bad codes are reported), change the price, pause an offer, and see sales and revenue. The demo seller `seller@eneba.test` owns the shop "PixelPeak".
+2. **Admin panel** (`/admin`, `ROLE_ADMIN`): overview numbers and latest orders; create, edit and hide products (hidden products disappear from store, search, homepage and checkout); edit homepage banners and blocks (order, title, settings, show/hide); verify sellers. Links in banners must stay inside the shop. New command `app:make-admin <email>`.
+3. **Refunds**: one key at a time, only if it was never revealed and within 30 days. The money goes back through the payment gateway, the key goes back on sale and the stock goes up. Orders get the new status `refunded` when every key is refunded. New `refund` table.
+4. **Account page**: spending numbers, change name, change password (other devices are signed out).
+5. **Live stock and prices**: the product page asks again every 10 s and the cart every 15 s, and a changed offer flashes. "Someone just bought …" pop-ups from `/api/live/purchases`. Product and homepage answers use ETags, so unchanged data is a small `304`. The homepage was cached for 30 s before; now admin changes show at once.
+6. One migration for all new columns and tables. 13 new API tests (55 in total), and a browser test with a seller, a buyer, an admin and a guest at the same time: the seller's new keys and price appeared on the buyer's open product page without a reload, the refund put the key back on sale, the admin's new product was found by a search with typos, and the new banner showed on the homepage.
+7. Updated the README (demo accounts, roles, new endpoints, screenshots) and opened one pull request.

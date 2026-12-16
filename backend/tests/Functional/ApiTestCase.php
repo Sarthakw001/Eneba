@@ -42,6 +42,26 @@ abstract class ApiTestCase extends WebTestCase
         return $data['token'];
     }
 
+    protected function login(string $email, string $password): string
+    {
+        $data = $this->api('POST', '/api/auth/login', ['email' => $email, 'password' => $password]);
+        self::assertSame(200, $this->httpStatus(), json_encode($data));
+
+        return $data['token'];
+    }
+
+    /** Stock of one offer as the product page shows it (null = offer not listed). */
+    protected function offerOnPage(string $slug, int $offerId): ?array
+    {
+        foreach ($this->api('GET', '/api/products/'.$slug)['offers'] ?? [] as $offer) {
+            if ($offer['id'] === $offerId) {
+                return $offer;
+            }
+        }
+
+        return null;
+    }
+
     /** Cheapest in-stock offer of a product. */
     protected function bestOffer(string $slug): array
     {

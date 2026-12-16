@@ -4,6 +4,7 @@ namespace App\Controller\Api;
 
 use App\Entity\SearchLog;
 use App\Http\ApiException;
+use App\Http\Revalidate;
 use App\Repository\OfferRepository;
 use App\Repository\ProductRepository;
 use App\Service\Catalog\CatalogFilters;
@@ -16,6 +17,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 final class CatalogController
@@ -72,9 +74,12 @@ final class CatalogController
 
     /** Product page: details plus all seller offers, so the buyer can compare. */
     #[Route('/api/products/{slug}', methods: ['GET'], requirements: ['slug' => '[a-z0-9-]+'])]
-    public function show(string $slug, ProductRepository $products, OfferRepository $offerRepository, Connection $db): JsonResponse
+    public function show(string $slug, Request $request, ProductRepository $products, OfferRepository $offerRepository, Connection $db): Response
     {
-        $product = $products->findOneBySlugWithDetails($slug) ?? throw ApiException::notFound('Product');
+        $product = $products->findOneBySlugWithDetails($slug);
+        if (null === $product || !$product->isActive()) {
+            throw ApiException::notFound('Product');
+        }
         $msrp = $product->getMsrpCents();
 
         $offers = array_map(static fn ($offer) => [
@@ -104,20 +109,20 @@ final class CatalogController
 
         // Same game on other platforms / regions.
         $editionIds = $db->fetchFirstColumn(
-            'SELECT id FROM product WHERE game_group = ? AND id <> ? ORDER BY popularity DESC LIMIT 8',
+            'SELECT id FROM product WHERE game_group = ? AND id <> ? AND active = 1 ORDER BY popularity DESC LIMIT 8',
             [$product->getGameGroup(), $product->getId()],
         );
         // Similar products: other games that share the most genres. One edition per game (the most popular).
         $similarIds = $db->fetchFirstColumn(
             'SELECT p.id FROM product p JOIN product_genre pg ON pg.product_id = p.id
              WHERE pg.genre_id IN (SELECT genre_id FROM product_genre WHERE product_id = ?)
-               AND p.game_group <> ?
+               AND p.game_group <> ? AND p.active = 1
                AND p.popularity = (SELECT MAX(p2.popularity) FROM product p2 WHERE p2.game_group = p.game_group)
              GROUP BY p.id, p.popularity ORDER BY COUNT(*) DESC, p.popularity DESC LIMIT 10',
             [$product->getId(), $product->getGameGroup()],
         );
 
-        return new JsonResponse([
+        $response = new JsonResponse([
             'product' => [
                 'id' => $product->getId(),
                 'slug' => $product->getSlug(),
@@ -148,5 +153,8 @@ final class CatalogController
             'editions' => $this->catalog->cardsByIds(array_map('intval', $editionIds)),
             'similar' => $this->catalog->cardsByIds(array_map('intval', $similarIds)),
         ]);
+
+        // The product page asks again every few seconds for live stock and prices.
+        return Revalidate::apply($response, $request, public: false);
     }
 }

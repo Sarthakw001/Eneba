@@ -8,6 +8,7 @@ use App\Http\JsonBody;
 use App\Repository\ApiTokenRepository;
 use App\Repository\UserRepository;
 use App\Security\TokenIssuer;
+use App\Service\Account\UserPresenter;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -29,6 +30,7 @@ final class AuthController extends AbstractController
         private readonly TokenIssuer $tokens,
         private readonly EntityManagerInterface $em,
         private readonly ValidatorInterface $validator,
+        private readonly UserPresenter $presenter,
     ) {
     }
 
@@ -55,7 +57,7 @@ final class AuthController extends AbstractController
         $this->em->persist($user);
         $this->em->flush();
 
-        return new JsonResponse(['token' => $this->tokens->issue($user), 'user' => self::user($user)], 201);
+        return new JsonResponse(['token' => $this->tokens->issue($user), 'user' => $this->presenter->present($user)], 201);
     }
 
     #[Route('/login', methods: ['POST'])]
@@ -77,7 +79,7 @@ final class AuthController extends AbstractController
             throw new ApiException(401, 'invalid_credentials', 'Wrong email or password.');
         }
 
-        return new JsonResponse(['token' => $this->tokens->issue($user), 'user' => self::user($user)]);
+        return new JsonResponse(['token' => $this->tokens->issue($user), 'user' => $this->presenter->present($user)]);
     }
 
     #[Route('/logout', methods: ['POST'])]
@@ -95,17 +97,7 @@ final class AuthController extends AbstractController
     #[Route('/me', methods: ['GET'])]
     public function me(#[CurrentUser] User $user): JsonResponse
     {
-        return new JsonResponse(['user' => self::user($user)]);
-    }
-
-    public static function user(User $user): array
-    {
-        return [
-            'id' => $user->getId(),
-            'email' => $user->getEmail(),
-            'displayName' => $user->getDisplayName(),
-            'memberSince' => $user->getCreatedAt()->format('Y-m-d'),
-        ];
+        return new JsonResponse(['user' => $this->presenter->present($user)]);
     }
 
     /** @param array<string, array{0: mixed, 1: list<\Symfony\Component\Validator\Constraint>}> $fields */

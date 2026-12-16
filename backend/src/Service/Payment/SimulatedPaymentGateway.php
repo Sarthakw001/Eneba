@@ -42,4 +42,13 @@ final class SimulatedPaymentGateway implements PaymentGatewayInterface
 
         return $this->approved[$idempotencyKey] = PaymentResult::approved('sim_'.bin2hex(random_bytes(10)));
     }
+
+    public function refund(string $paymentReference, int $amountCents): PaymentResult
+    {
+        if ($amountCents <= 0 || !str_starts_with($paymentReference, 'sim_')) {
+            return PaymentResult::declined('refund_failed', 'The refund could not be processed.');
+        }
+
+        return PaymentResult::approved('sim_re_'.bin2hex(random_bytes(8)));
+    }
 }

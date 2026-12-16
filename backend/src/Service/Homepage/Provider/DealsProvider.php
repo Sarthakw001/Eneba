@@ -32,7 +32,7 @@ final class DealsProvider implements BlockProviderInterface
         $ids = $this->db->fetchFirstColumn(
             'SELECT p.id
              FROM product p JOIN offer o ON o.product_id = p.id
-             WHERE o.active = 1 AND o.stock > 0 AND p.msrp_cents > 0 AND p.type IN (:types)
+             WHERE p.active = 1 AND o.active = 1 AND o.stock > 0 AND p.msrp_cents > 0 AND p.type IN (:types)
              GROUP BY p.id, p.msrp_cents
              HAVING MIN(o.price_cents) <= p.msrp_cents * :ratio
              ORDER BY MIN(o.price_cents) / p.msrp_cents ASC, p.id

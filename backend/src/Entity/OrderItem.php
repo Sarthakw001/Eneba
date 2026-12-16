@@ -66,6 +66,12 @@ class OrderItem
         }
     }
 
+    /** @internal Called when a refunded key goes back to stock. */
+    public function removeKey(ProductKey $key): void
+    {
+        $this->keys->removeElement($key);
+    }
+
     public function getLineTotalCents(): int
     {
         return $this->unitPriceCents * $this->quantity;

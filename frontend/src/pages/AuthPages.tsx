@@ -4,6 +4,13 @@ import { ApiError } from '../api/client'
 import { Icon } from '../components/Icon'
 import { useAuth } from '../state/auth'
 
+/** Made by "php bin/console app:seed". */
+const DEMO_ACCOUNTS = [
+  { role: 'Buyer', email: 'demo@eneba.test', password: 'demo12345' },
+  { role: 'Seller', email: 'seller@eneba.test', password: 'seller12345' },
+  { role: 'Admin', email: 'admin@eneba.test', password: 'admin12345' },
+]
+
 /** Only allow redirects inside the app (never to another site). */
 function safeNext(value: string | null): string {
   return value && value.startsWith('/') && !value.startsWith('//') ? value : '/'
@@ -52,8 +59,12 @@ export function LoginPage() {
         <button type="submit" className="btn btn--primary btn--block btn--big" disabled={busy}>{busy ? 'Signing in…' : 'Log in'}</button>
         <p className="auth__switch">New here? <Link to={`/register?next=${encodeURIComponent(next)}`}>Create an account</Link></p>
         <div className="auth__demo">
-          <Icon name="key" size={16} /> Demo account: <code>demo@eneba.test</code> / <code>demo12345</code>
-          <button type="button" className="link-yellow" onClick={() => { setEmail('demo@eneba.test'); setPassword('demo12345') }}>Fill in</button>
+          <div className="auth__demo-title"><Icon name="key" size={16} /> Demo accounts (click to fill in)</div>
+          {DEMO_ACCOUNTS.map((a) => (
+            <button key={a.email} type="button" className="auth__demo-row" onClick={() => { setEmail(a.email); setPassword(a.password) }}>
+              <strong>{a.role}</strong> <code>{a.email}</code> / <code>{a.password}</code>
+            </button>
+          ))}
         </div>
       </form>
     </div>

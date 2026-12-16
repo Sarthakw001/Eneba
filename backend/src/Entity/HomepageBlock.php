@@ -52,6 +52,15 @@ class HomepageBlock
         $this->viewAllUrl = $viewAllUrl;
     }
 
+    public function update(?string $title, ?string $viewAllUrl, int $position, bool $enabled, array $settings): void
+    {
+        $this->title = $title;
+        $this->viewAllUrl = $viewAllUrl;
+        $this->position = $position;
+        $this->enabled = $enabled;
+        $this->settings = $settings;
+    }
+
     public function getId(): ?int { return $this->id; }
     public function getBlockKey(): string { return $this->blockKey; }
     public function getProvider(): string { return $this->provider; }

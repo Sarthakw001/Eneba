@@ -29,7 +29,10 @@ export function OrdersPage() {
                 <span className="muted">{order.reference} · {formatDateTime(order.createdAt)} · {order.itemCount} {order.itemCount === 1 ? 'key' : 'keys'}</span>
               </div>
               <StatusBadge status={order.status} />
-              <strong className="orders__total">{formatPrice(order.totalCents)}</strong>
+              <strong className="orders__total">
+                {formatPrice(order.totalCents)}
+                {order.refundedCents > 0 && order.status !== 'refunded' && <span className="orders__refunded">−{formatPrice(order.refundedCents)} refunded</span>}
+              </strong>
             </Link>
           ))}
         </div>

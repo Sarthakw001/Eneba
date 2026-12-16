@@ -83,6 +83,10 @@ class Product
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
+    /** Hidden products (active = false) are not shown in the store, search or homepage. */
+    #[ORM\Column(options: ['default' => true])]
+    private bool $active = true;
+
     public function __construct(
         string $slug,
         string $title,
@@ -116,6 +120,54 @@ class Product
         $this->genres = new ArrayCollection();
         $this->offers = new ArrayCollection();
         $this->createdAt = new \DateTimeImmutable();
+    }
+
+    /** Used by the admin panel. Slug and cover stay the same, so links keep working. */
+    public function update(
+        string $title,
+        string $gameGroup,
+        ProductType $type,
+        string $description,
+        Platform $platform,
+        Region $region,
+        int $msrpCents,
+        ?string $developer,
+        ?string $publisher,
+        ?\DateTimeImmutable $releaseDate,
+        int $popularity,
+        string $searchAliases,
+    ): void {
+        $this->title = $title;
+        $this->gameGroup = $gameGroup;
+        $this->type = $type;
+        $this->description = $description;
+        $this->platform = $platform;
+        $this->region = $region;
+        $this->msrpCents = $msrpCents;
+        $this->developer = $developer;
+        $this->publisher = $publisher;
+        $this->releaseDate = $releaseDate;
+        $this->popularity = $popularity;
+        $this->searchAliases = $searchAliases;
+    }
+
+    /** @param list<Genre> $genres */
+    public function replaceGenres(array $genres): void
+    {
+        $this->genres->clear();
+        foreach ($genres as $genre) {
+            $this->genres->add($genre);
+        }
+    }
+
+    public function setActive(bool $active): void
+    {
+        $this->active = $active;
+    }
+
+    public function isActive(): bool
+    {
+        return $this->active;
     }
 
     public function addGenre(Genre $genre): void

@@ -55,7 +55,11 @@ final class ApiExceptionSubscriber implements EventSubscriberInterface
                 429 => 'too_many_requests',
                 default => 'http_error',
             };
-            $message = 404 === $status ? 'Not found.' : ($e->getMessage() ?: 'Request failed.');
+            $message = match ($status) {
+                404 => 'Not found.',
+                403 => 'You do not have access to this.',
+                default => $e->getMessage() ?: 'Request failed.',
+            };
             $event->setResponse(ApiError::response($status, $code, $message));
 
             return;

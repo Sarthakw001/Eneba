@@ -4,15 +4,27 @@ namespace App\Service\Checkout;
 
 use App\Entity\Order;
 use App\Entity\ProductKey;
+use App\Entity\Refund;
 use App\Enum\OrderStatus;
 use App\Service\Media\MediaUrl;
 
 /** Order -> JSON. Keys are only included for paid orders, and stay hidden until revealed. */
 final class OrderPresenter
 {
-    public static function full(Order $order): array
+    /** @param list<Refund> $refunds refunds of this order (they hold masked codes of refunded keys) */
+    public static function full(Order $order, array $refunds = []): array
     {
-        $paid = OrderStatus::Paid === $order->getStatus();
+        $showKeys = \in_array($order->getStatus(), [OrderStatus::Paid, OrderStatus::Refunded], true);
+        $now = new \DateTimeImmutable();
+
+        $refundsByItem = [];
+        foreach ($refunds as $refund) {
+            $refundsByItem[$refund->getOrderItem()->getId()][] = [
+                'maskedCode' => $refund->getMaskedCode(),
+                'amountCents' => $refund->getAmountCents(),
+                'createdAt' => $refund->getCreatedAt()->format(\DATE_ATOM),
+            ];
+        }
 
         return self::base($order) + [
             'items' => array_map(static fn ($item) => [
@@ -26,7 +38,11 @@ final class OrderPresenter
                 'unitPriceCents' => $item->getUnitPriceCents(),
                 'quantity' => $item->getQuantity(),
                 'lineTotalCents' => $item->getLineTotalCents(),
-                'keys' => $paid ? array_values(array_map(self::key(...), $item->getKeys()->toArray())) : [],
+                'keys' => $showKeys ? array_values(array_map(
+                    static fn (ProductKey $key) => self::key($key) + ['refundable' => OrderService::isRefundable($key, $order, $now)],
+                    $item->getKeys()->toArray(),
+                )) : [],
+                'refunds' => $refundsByItem[$item->getId()] ?? [],
             ], $order->getItems()->toArray()),
         ];
     }
@@ -51,25 +67,33 @@ final class OrderPresenter
             'id' => $key->getId(),
             'revealed' => $revealed,
             'code' => $revealed ? $key->getCode() : null,
-            'masked' => (string) preg_replace('/[A-Z0-9]/', '•', substr($key->getCode(), 0, -5)).substr($key->getCode(), -5),
+            'masked' => self::mask($key->getCode()),
         ];
+    }
+
+    /** "ABCDE-FGHIJ-KLMNO" -> "•••••-•••••-KLMNO" */
+    public static function mask(string $code): string
+    {
+        return preg_replace('/[A-Z0-9]/', '•', substr($code, 0, -5)).substr($code, -5);
     }
 
     private static function base(Order $order): array
     {
         $now = new \DateTimeImmutable();
         $pending = $order->isPending();
+        $paid = \in_array($order->getStatus(), [OrderStatus::Paid, OrderStatus::Refunded], true);
 
         return [
             'reference' => $order->getReference(),
             'status' => $order->getStatus()->value,
             'totalCents' => $order->getTotalCents(),
+            'refundedCents' => $order->getRefundedCents(),
             'currency' => $order->getCurrency(),
             'createdAt' => $order->getCreatedAt()->format(\DATE_ATOM),
             'expiresAt' => $pending ? $order->getExpiresAt()->format(\DATE_ATOM) : null,
             'secondsLeft' => $pending ? max(0, $order->getExpiresAt()->getTimestamp() - $now->getTimestamp()) : 0,
             'paidAt' => $order->getPaidAt()?->format(\DATE_ATOM),
-            'payment' => OrderStatus::Paid === $order->getStatus() ? [
+            'payment' => $paid ? [
                 'brand' => $order->getCardBrand(),
                 'last4' => $order->getCardLast4(),
                 'reference' => $order->getPaymentReference(),

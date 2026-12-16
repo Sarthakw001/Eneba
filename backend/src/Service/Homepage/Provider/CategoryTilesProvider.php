@@ -25,7 +25,7 @@ final class CategoryTilesProvider implements BlockProviderInterface
     {
         $tiles = [];
 
-        $typeCounts = $this->db->fetchAllKeyValue('SELECT type, COUNT(*) FROM product GROUP BY type');
+        $typeCounts = $this->db->fetchAllKeyValue('SELECT type, COUNT(*) FROM product WHERE active = 1 GROUP BY type');
         foreach (ProductType::cases() as $type) {
             if (($typeCounts[$type->value] ?? 0) > 0) {
                 $tiles[] = ['label' => $type->label(), 'icon' => $type->value, 'url' => '/store?type='.$type->value, 'count' => (int) $typeCounts[$type->value]];
@@ -33,7 +33,7 @@ final class CategoryTilesProvider implements BlockProviderInterface
         }
 
         $platforms = $this->db->fetchAllAssociative(
-            'SELECT pl.slug, pl.name, COUNT(p.id) AS count FROM platform pl JOIN product p ON p.platform_id = pl.id
+            'SELECT pl.slug, pl.name, COUNT(p.id) AS count FROM platform pl JOIN product p ON p.platform_id = pl.id AND p.active = 1
              GROUP BY pl.id, pl.slug, pl.name ORDER BY MIN(pl.sort_order)'
         );
         foreach ($platforms as $row) {

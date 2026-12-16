@@ -9,7 +9,15 @@ Many sellers offer the same product, the buyer compares their offers, pays (simu
 - **Backend:** PHP 8.3, Symfony 7.4 (REST API), Doctrine ORM
 - **Database:** MariaDB
 - **Live demo:** _add the Render URL here after deploying_
-- **Demo account:** `demo@eneba.test` / `demo12345` (or create your own)
+- **Demo accounts** (the login page can fill them in for you):
+
+  | Role | Email | Password | What you can do |
+  |---|---|---|---|
+  | Buyer | `demo@eneba.test` | `demo12345` | Shop, pay, reveal and refund keys |
+  | Seller | `seller@eneba.test` | `seller12345` | Seller dashboard of the shop "PixelPeak" |
+  | Admin | `admin@eneba.test` | `admin12345` | Admin panel |
+
+  Or create your own account: every account can open a seller shop.
 - **Test card:** `4242 4242 4242 4242`, any future date, any CVC
 
 ![Homepage](docs/screenshots/homepage.jpg)
@@ -25,10 +33,14 @@ Many sellers offer the same product, the buyer compares their offers, pays (simu
 | **Search** | Search box in the header on every page, with suggestions while you type. Handles **typos** ("cyberpnk", "hogwats"), **partial words** ("minecr"), **missing spaces** ("reddead") and **aliases** ("gta 5", "bg3"). Shows "Did you mean …?". Keyboard support (↑ ↓ Enter Esc, and `/` to focus). |
 | **Product page** | Product details, activation info, and **all seller offers** with price, discount, stock and seller rating, cheapest first. "Featured offer" box, other editions of the same game, similar games. |
 | **Checkout** | Cart (works for guests) → sign in → checkout → **keys are reserved for 15 minutes** → payment with a simulated provider (test cards for success and declines) → order page with the **digital keys**, hidden until you click "Reveal". |
-| **Authentication** | Register, log in, log out. Checkout and order history need a signed-in user. Login has rate limiting. |
+| **Authentication** | Register, log in, log out. Checkout and order history need a signed-in user. Login has rate limiting. Three roles: buyer, seller, admin. |
+| **Live stock and prices** | Nothing is fixed in the frontend. The product page and the cart ask the server again every 10–15 seconds, so a new price or new keys from a seller show up for buyers **without a reload** (the changed offer flashes). Shoppers see "Someone just bought …" pop-ups. |
+| **Seller dashboard** (`/sell`) | Any user can open a shop. Sellers list a product (picked with the normal typo-tolerant search), set a price, **paste keys to raise stock**, change prices, pause an offer, and see sales and revenue. The dashboard shows the cheapest competing price. |
+| **Admin panel** (`/admin`) | Shop numbers and latest orders. **Create, edit and hide products** (new products are searchable at once). **Edit the homepage**: banners (with start/end dates), block titles, order, settings, show/hide. Give sellers the "verified" badge. |
+| **Refunds and account** | A key that was **never revealed** can be refunded for 30 days: the money goes back to the card and the key goes back on sale (stock +1). Account page with spending, name change and password change (other devices are signed out). |
 | **Eneba styling** | Colors, font (Metropolis), sizes and components measured on eneba.com: purple background `#4618AC`, dark cards `#1F0A4D`, yellow actions `#FAD318`, teal regions, lime discounts, square corners. Works on mobile too. |
 
-More screenshots: [search suggestions](docs/screenshots/search-suggestions.jpg) · [typo search](docs/screenshots/search-with-typo.jpg) · [product page](docs/screenshots/product-page.jpg) · [payment](docs/screenshots/payment.jpg) · [order and keys](docs/screenshots/order-keys.jpg) · [mobile](docs/screenshots/mobile.jpg)
+More screenshots: [search suggestions](docs/screenshots/search-suggestions.jpg) · [typo search](docs/screenshots/search-with-typo.jpg) · [product page](docs/screenshots/product-page.jpg) · [payment](docs/screenshots/payment.jpg) · [order and keys](docs/screenshots/order-keys.jpg) · [mobile](docs/screenshots/mobile.jpg) · [live stock](docs/screenshots/live-stock.jpg) · [refund](docs/screenshots/refund.jpg) · [seller dashboard](docs/screenshots/seller-dashboard.jpg) · [admin overview](docs/screenshots/admin-overview.jpg) · [admin homepage editor](docs/screenshots/admin-homepage.jpg)
 
 ---
 
@@ -79,7 +91,7 @@ Backend (terminal 1):
 cd backend
 composer install
 php bin/console doctrine:migrations:migrate -n
-php bin/console app:seed          # demo data: products, sellers, offers, keys, demo user
+php bin/console app:seed          # demo data: products, sellers, offers, keys, demo buyer/seller/admin
 php -S 127.0.0.1:8000 -t public public/index.php
 ```
 
@@ -242,7 +254,7 @@ sequenceDiagram
 | `trending_searches` | `search_log` table (every store search is logged) | search chips |
 
 Each provider is a Symfony service that implements `BlockProviderInterface` and is found by a tag (`#[AsTaggedItem('best_sellers')]`).
-To add a new block: write one provider class and insert one `homepage_block` row. The frontend only knows **how to draw** four display types; titles, order, links and content all come from the API. When you buy something, it moves up in "Best sellers".
+Admins change titles, order, settings and visibility of blocks, and the banners, in the admin panel (Homepage tab); the homepage API answers with an ETag, so browsers see a change on the next visit. To add a new kind of block: write one provider class, then add the block in the admin panel. The frontend only knows **how to draw** four display types; titles, order, links and content all come from the API. When you buy something, it moves up in "Best sellers".
 
 ### Search
 
@@ -268,7 +280,10 @@ stateDiagram-v2
     pending --> pending: card declined (try again)
     pending --> expired: time is over<br/>keys back on sale
     pending --> cancelled: buyer cancels<br/>keys back on sale
+    paid --> paid: one key refunded<br/>key back on sale
+    paid --> refunded: every key refunded
     paid --> [*]
+    refunded --> [*]
 ```
 
 - The **cart lives in the browser**, so guests can fill it. It stores only offer ids and quantities. Prices and stock always come from `POST /api/cart/quote`; the frontend never trusts its own saved prices.
@@ -276,6 +291,8 @@ stateDiagram-v2
 - **Paying** locks the order row first. A double click or a retry waits for the first request and then just returns the paid order, so an order is never charged twice. The payment gateway also gets the order number as an idempotency key.
 - **Expiry**: overdue reservations are released whenever orders are created or read, and by the console command `app:orders:expire` (for a cron job).
 - **Keys** are hidden until the buyer clicks "Reveal". We save when a key was first revealed, because Eneba-style refunds are only for keys that were never seen.
+- **Refunds** work one key at a time: only keys that were never revealed, only within 30 days. In one transaction the order and the offer are locked, the gateway refunds the money, the key becomes available again, the offer stock goes up by 1 and a `refund` row is saved (with the key masked). A revealed key answers `409 key_revealed`. When every key of an order is refunded, the order status becomes `refunded`.
+- **Seller stock**: uploading keys locks the offer row, skips codes the offer already has, and raises `offer.stock` in the same transaction. Paused offers and hidden products are left out of the store, search, homepage and checkout.
 - The card number and CVC are only used during the request. We save only the brand and the last 4 digits.
 
 The payment provider is behind `PaymentGatewayInterface`. Today it is `SimulatedPaymentGateway`. A Stripe test-mode gateway can be added without changing the checkout code (with Stripe I would use PaymentIntents and confirm the order from a webhook).
@@ -286,7 +303,8 @@ The payment provider is behind `PaymentGatewayInterface`. Today it is `Simulated
 - Tokens are random 64-character strings. The database keeps only their **SHA-256 hash**, so a leaked database does not leak working tokens. Tokens expire after 30 days and logout deletes the token on the server.
 - Passwords are hashed with Symfony's `auto` hasher (bcrypt/argon2).
 - Login is limited to 10 tries per minute per email and IP.
-- `access_control` protects `/api/orders/*` and the account routes; in React, `ProtectedRoute` sends guests to the login page and back afterwards.
+- **Roles:** every user has `ROLE_USER`. Opening a shop adds `ROLE_SELLER` and links the user to a `seller` row. `ROLE_ADMIN` comes from the seed or from `php bin/console app:make-admin <email>`.
+- `access_control` protects `/api/orders`, `/api/account` and `/api/seller` (signed in) and `/api/admin` (admins only). The seller API also checks that the offer belongs to the user's own shop (another shop's offer answers 404). In React, `ProtectedRoute` sends guests to the login page and back afterwards, and hides the admin panel from non-admins.
 
 I chose opaque tokens over JWT because they can be revoked (logout really logs out), need no key files, and use only what Symfony already has.
 
@@ -314,6 +332,25 @@ I chose opaque tokens over JWT because they can be revoked (logout really logs o
 | GET | `/api/orders` | user | Order history |
 | GET | `/api/orders/{ref}` | user | Order details with keys |
 | POST | `/api/orders/{ref}/keys/{id}/reveal` | user | Show one key |
+| POST | `/api/orders/{ref}/keys/{id}/refund` | user | Refund one key that was never revealed |
+| GET | `/api/live/purchases?after=` | – | New purchases (no buyer data) for "Someone just bought …" |
+| GET / PATCH | `/api/account` | user | Account with stats / change display name |
+| POST | `/api/account/password` | user | Change password (signs out other devices) |
+| POST | `/api/seller/shop` | user | Open a seller shop |
+| GET | `/api/seller/dashboard` | seller | Shop, stats, offers (with cheapest competing price), latest sales |
+| POST | `/api/seller/offers` | seller | List a product: `productId, priceCents, keys` |
+| POST | `/api/seller/offers/{id}/keys` | seller | Upload more keys (one per line) → added, skipped, invalid |
+| PATCH | `/api/seller/offers/{id}` | seller | Change `priceCents` or pause with `active` |
+| GET | `/api/admin/overview` | admin | Shop numbers and latest orders |
+| GET | `/api/admin/meta` | admin | Lists for the forms (platforms, regions, genres, types, block types) |
+| GET / POST | `/api/admin/products` | admin | List (`q, status, page`) / create a product |
+| GET / PUT / PATCH | `/api/admin/products/{id}` | admin | Read / edit / hide or show a product |
+| GET / POST | `/api/admin/banners` | admin | Homepage banners |
+| PUT / DELETE | `/api/admin/banners/{id}` | admin | Edit / delete a banner |
+| GET / POST | `/api/admin/homepage-blocks` | admin | Homepage blocks |
+| PUT / DELETE | `/api/admin/homepage-blocks/{id}` | admin | Edit (title, order, settings, shown) / delete a block |
+| GET | `/api/admin/sellers` | admin | Sellers with stock and sales |
+| PATCH | `/api/admin/sellers/{id}` | admin | Give or take the "verified" badge |
 | GET | `/media/covers/{slug}.svg` | – | Generated cover picture |
 
 Example:
@@ -335,8 +372,10 @@ The assignment says a few features done well beat many small ones. So I spent mo
 | Generated SVG covers | Real box art is copyrighted | Upload real images from sellers/publishers |
 | Brand name "keyverse" | I did not copy Eneba's logo | Change `BRAND_NAME` in `frontend/src/config.ts` |
 | Only EUR, only English | Keeps the money logic simple | Currency table, prices per currency, i18n |
-| No admin panel | Data comes from `app:seed`; the homepage layout is in the DB | A small admin to edit banners, blocks and offers |
-| No seller accounts | Sellers and their keys are demo data | Seller dashboard to upload keys and set prices |
+| Live updates by polling | Every 10–20 s, with ETags so an unchanged answer is a tiny `304`. Simple and works on any free host | Server-Sent Events or WebSockets (Mercure) for instant pushes |
+| No seller payouts or checks | Sellers get no real money and anyone can open a shop | Payouts, seller identity checks, key validation with the platform |
+| Seller ratings are demo data | New shops show "New seller" | Ratings from buyers after a purchase |
+| Admin role from the seed or a command | No sign-up screen for admins on purpose | Admin user management page |
 | Cart in localStorage | Guests can shop without an account | Merge into a server cart on login |
 | Demo mode database on Render | Free and zero setup | Set `DATABASE_URL` to a managed MariaDB (see "Keep your data") |
 | Keys stored as plain text | Demo data only | Encrypt keys at rest (e.g. libsodium) |
@@ -352,10 +391,13 @@ backend/                      Symfony API
   src/Service/Catalog/        store listing, filters, facets (SQL via DBAL)
   src/Service/Search/         normalizer, fuzzy matcher, search index
   src/Service/Homepage/       homepage layout + one provider per block
-  src/Service/Checkout/       cart quote, orders, key reservation
+  src/Service/Checkout/       cart quote, orders, key reservation, refunds
+  src/Service/Seller/         seller shop, offers, key upload
+  src/Service/Admin/          product editing for the admin panel
+  src/Service/Account/        user JSON for the frontend
   src/Service/Payment/        card validation + simulated gateway
   src/Security/               token authentication
-  src/Command/                app:seed, app:orders:expire
+  src/Command/                app:seed, app:orders:expire, app:make-admin
   src/DataFixtures/           demo catalog
   migrations/                 database schema
   tests/                      PHPUnit unit + API tests
@@ -363,7 +405,9 @@ frontend/                     React + TypeScript
   src/api/                    fetch client, endpoints, types
   src/state/                  auth, cart, toasts
   src/components/             header, search box, product card, rails ...
-  src/pages/                  home (blocks), store, product, cart, checkout, payment, orders, auth
+  src/pages/                  home (blocks), store, product, cart, checkout, payment, orders, auth, account
+  src/pages/seller/           seller dashboard
+  src/pages/admin/            admin panel (overview, products, homepage, sellers)
   src/styles/global.css       Eneba design tokens and all styles
 docker/                       Apache, PHP and start-up script for the image
 Dockerfile, docker-compose.yml, render.yaml

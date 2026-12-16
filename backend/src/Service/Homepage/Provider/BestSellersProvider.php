@@ -40,7 +40,7 @@ final class BestSellersProvider implements BlockProviderInterface
                 WHERE po.status = \'paid\' AND po.paid_at >= :since
                 GROUP BY oi.product_id
              ) s ON s.product_id = p.id
-             WHERE EXISTS (SELECT 1 FROM offer o WHERE o.product_id = p.id AND o.active = 1 AND o.stock > 0)
+             WHERE p.active = 1 AND EXISTS (SELECT 1 FROM offer o WHERE o.product_id = p.id AND o.active = 1 AND o.stock > 0)
              ORDER BY COALESCE(s.sold, 0) * 50 + p.popularity DESC, p.id
              LIMIT '.$limit,
             ['since' => (new \DateTimeImmutable("-{$days} days"))->format('Y-m-d H:i:s')],

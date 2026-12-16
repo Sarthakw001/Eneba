@@ -83,7 +83,7 @@ class CatalogQuery
             return [];
         }
         $rows = $this->db->fetchAllAssociative(
-            'SELECT '.self::CARD_COLUMNS.' '.self::BASE_FROM.' WHERE p.id IN (:ids)',
+            'SELECT '.self::CARD_COLUMNS.' '.self::BASE_FROM.' WHERE p.id IN (:ids) AND p.active = 1',
             ['ids' => $ids],
             ['ids' => ArrayParameterType::INTEGER],
         );
@@ -104,7 +104,7 @@ class CatalogQuery
      */
     private function where(CatalogFilters $f, ?SearchResult $search, ?string $skip = null): array
     {
-        $sql = ['1 = 1'];
+        $sql = ['p.active = 1'];
         $params = [];
         $types = [];
 

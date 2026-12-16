@@ -4,7 +4,9 @@ namespace App\Controller\Api;
 
 use App\Entity\User;
 use App\Http\JsonBody;
+use App\Entity\Order;
 use App\Repository\OrderRepository;
+use App\Repository\RefundRepository;
 use App\Service\Checkout\CartLines;
 use App\Service\Checkout\OrderPresenter;
 use App\Service\Checkout\OrderService;
@@ -18,8 +20,10 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 #[Route('/api/orders', requirements: ['reference' => 'EN-[A-Z0-9]{8}'])]
 final class OrderController
 {
-    public function __construct(private readonly OrderService $orders)
-    {
+    public function __construct(
+        private readonly OrderService $orders,
+        private readonly RefundRepository $refunds,
+    ) {
     }
 
     /** Step 1 of checkout: create the order and reserve the keys. */
@@ -28,7 +32,7 @@ final class OrderController
     {
         $lines = CartLines::fromRequestData(JsonBody::from($request)['items'] ?? null);
 
-        return new JsonResponse(['order' => OrderPresenter::full($this->orders->place($user, $lines))], 201);
+        return new JsonResponse(['order' => $this->present($this->orders->place($user, $lines))], 201);
     }
 
     /** Step 2: pay. On success the response contains the keys. */
@@ -37,13 +41,13 @@ final class OrderController
     {
         $card = CardDetails::fromArray(JsonBody::from($request));
 
-        return new JsonResponse(['order' => OrderPresenter::full($this->orders->pay($user, $reference, $card))]);
+        return new JsonResponse(['order' => $this->present($this->orders->pay($user, $reference, $card))]);
     }
 
     #[Route('/{reference}/cancel', methods: ['POST'])]
     public function cancel(string $reference, #[CurrentUser] User $user): JsonResponse
     {
-        return new JsonResponse(['order' => OrderPresenter::full($this->orders->cancel($user, $reference))]);
+        return new JsonResponse(['order' => $this->present($this->orders->cancel($user, $reference))]);
     }
 
     #[Route('', methods: ['GET'])]
@@ -57,7 +61,19 @@ final class OrderController
     #[Route('/{reference}', methods: ['GET'])]
     public function show(string $reference, #[CurrentUser] User $user): JsonResponse
     {
-        return new JsonResponse(['order' => OrderPresenter::full($this->orders->getForUser($user, $reference))]);
+        return new JsonResponse(['order' => $this->present($this->orders->getForUser($user, $reference))]);
+    }
+
+    /** Instant refund of a key that was never revealed. The key goes back on sale. */
+    #[Route('/{reference}/keys/{keyId}/refund', methods: ['POST'], requirements: ['keyId' => '\d+'])]
+    public function refundKey(string $reference, int $keyId, #[CurrentUser] User $user): JsonResponse
+    {
+        return new JsonResponse(['order' => $this->present($this->orders->refundKey($user, $reference, $keyId))]);
+    }
+
+    private function present(Order $order): array
+    {
+        return OrderPresenter::full($order, $this->refunds->findForOrder($order));
     }
 
     /** Shows one key. We remember when a key was first seen (refunds are only for unseen keys). */

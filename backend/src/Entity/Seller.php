@@ -2,10 +2,11 @@
 
 namespace App\Entity;
 
+use App\Repository\SellerRepository;
 use Doctrine\ORM\Mapping as ORM;
 
 /** A merchant who sells keys on the marketplace. */
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: SellerRepository::class)]
 class Seller
 {
     #[ORM\Id]
@@ -36,6 +37,11 @@ class Seller
     #[ORM\Column]
     private \DateTimeImmutable $joinedAt;
 
+    /** The account that manages this seller in the seller dashboard (demo sellers have none). */
+    #[ORM\OneToOne]
+    #[ORM\JoinColumn(nullable: true, unique: true, onDelete: 'SET NULL')]
+    private ?User $user = null;
+
     public function __construct(string $slug, string $name, float $rating, int $reviewsCount, bool $verified, string $avatarColor, \DateTimeImmutable $joinedAt)
     {
         $this->slug = $slug;
@@ -46,6 +52,19 @@ class Seller
         $this->avatarColor = $avatarColor;
         $this->joinedAt = $joinedAt;
     }
+
+    /** A new shop opened from the seller dashboard: no rating yet, not verified. */
+    public static function open(User $owner, string $slug, string $name, string $avatarColor): self
+    {
+        $seller = new self($slug, $name, 0, 0, false, $avatarColor, new \DateTimeImmutable());
+        $seller->user = $owner;
+
+        return $seller;
+    }
+
+    public function setUser(?User $user): void { $this->user = $user; }
+    public function getUser(): ?User { return $this->user; }
+    public function setVerified(bool $verified): void { $this->verified = $verified; }
 
     public function getId(): ?int { return $this->id; }
     public function getSlug(): string { return $this->slug; }

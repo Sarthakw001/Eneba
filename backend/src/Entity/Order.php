@@ -57,6 +57,10 @@ class Order
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $lastPaymentError = null;
 
+    /** Money given back for refunded keys, in cents. */
+    #[ORM\Column(options: ['default' => 0])]
+    private int $refundedCents = 0;
+
     /** @var Collection<int, OrderItem> */
     #[ORM\OneToMany(targetEntity: OrderItem::class, mappedBy: 'order', cascade: ['persist'], orphanRemoval: true)]
     private Collection $items;
@@ -101,6 +105,17 @@ class Order
         $this->lastPaymentError = $message;
     }
 
+    public function addRefund(int $amountCents): void
+    {
+        if (OrderStatus::Paid !== $this->status) {
+            throw new \LogicException('Only paid orders can be refunded.');
+        }
+        $this->refundedCents += $amountCents;
+        if ($this->refundedCents >= $this->totalCents) {
+            $this->status = OrderStatus::Refunded;
+        }
+    }
+
     public function close(OrderStatus $status): void
     {
         if (!\in_array($status, [OrderStatus::Expired, OrderStatus::Cancelled], true)) {
@@ -122,6 +137,7 @@ class Order
     public function getCardBrand(): ?string { return $this->cardBrand; }
     public function getCardLast4(): ?string { return $this->cardLast4; }
     public function getLastPaymentError(): ?string { return $this->lastPaymentError; }
+    public function getRefundedCents(): int { return $this->refundedCents; }
     /** @return Collection<int, OrderItem> */
     public function getItems(): Collection { return $this->items; }
 }

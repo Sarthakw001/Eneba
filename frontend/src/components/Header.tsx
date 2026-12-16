@@ -83,6 +83,9 @@ export function Header() {
                 <div className="account__menu">
                   <div className="account__email">{user.email}</div>
                   <Link to="/orders" onClick={() => setMenuOpen(false)}><Icon name="receipt" size={18} /> My orders &amp; keys</Link>
+                  <Link to="/account" onClick={() => setMenuOpen(false)}><Icon name="user" size={18} /> My account</Link>
+                  <Link to="/sell" onClick={() => setMenuOpen(false)}><Icon name="coins" size={18} /> {user.seller ? 'Seller dashboard' : 'Sell your keys'}</Link>
+                  {user.isAdmin && <Link to="/admin" onClick={() => setMenuOpen(false)}><Icon name="shield" size={18} /> Admin panel</Link>}
                   <button type="button" onClick={() => { setMenuOpen(false); logout() }}><Icon name="logout" size={18} /> Log out</button>
                 </div>
               )}

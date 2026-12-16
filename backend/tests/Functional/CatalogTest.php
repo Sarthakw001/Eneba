@@ -10,6 +10,20 @@ final class CatalogTest extends ApiTestCase
         self::assertSame('ok', $this->api('GET', '/api/health?deep=1')['database']);
     }
 
+    public function testNavigationHasCategoryGroups(): void
+    {
+        $data = $this->api('GET', '/api/navigation');
+        self::assertNotEmpty($data['links']);
+        self::assertSame(['Product types', 'Platforms', 'Genres'], array_column($data['categories'], 'title'));
+        foreach ($data['categories'] as $group) {
+            self::assertNotEmpty($group['items']);
+            foreach ($group['items'] as $item) {
+                self::assertStringStartsWith('/store?', $item['url']);
+                self::assertGreaterThan(0, $item['count']);
+            }
+        }
+    }
+
     public function testListHasItemsAndFacets(): void
     {
         $data = $this->api('GET', '/api/products?perPage=5');

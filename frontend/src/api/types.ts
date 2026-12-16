@@ -237,3 +237,18 @@ export interface NavLink {
   label: string
   url: string
 }
+
+export interface CategoryItem extends NavLink {
+  icon: string
+  count: number
+}
+
+export interface CategoryGroup {
+  title: string
+  items: CategoryItem[]
+}
+
+export interface NavigationResponse {
+  links: NavLink[]
+  categories: CategoryGroup[]
+}

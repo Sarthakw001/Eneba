@@ -1,21 +1,29 @@
 # Render Blueprint: https://render.com/docs/blueprint-spec
-# One free web service built from the Dockerfile (React + Symfony in one image).
+# The Symfony API as one free web service, built from the Dockerfile.
+# (The image also contains the React build, so this URL works as a full app too.
+#  The public frontend runs on Vercel, see README "Deploy".)
 #
-# Database:
-#   - Leave DATABASE_URL empty -> the container starts its own MariaDB (demo mode, data resets on restart).
-#   - Or set DATABASE_URL to an external MariaDB so data lasts (see README, "Keep your data"), e.g.
-#     mysql://USER:PASSWORD@HOST:PORT/eneba?serverVersion=11.4.2-MariaDB&charset=utf8mb4
-#     and DATABASE_SSL_CA=/etc/ssl/certs/ca-certificates.crt if the database needs TLS.
+# Values marked "sync: false" are asked for when you create the Blueprint:
+#   DATABASE_URL        MariaDB Cloud connection (see README). Empty = built-in demo database that resets.
+#   DATABASE_SSL_CA     /etc/ssl/certs/ca-certificates.crt  (turns on TLS, needed by MariaDB Cloud)
 services:
   - type: web
-    name: keyverse-marketplace
+    name: keyverse-api
     runtime: docker
     plan: free
+    region: frankfurt
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
+    autoDeploy: true
     envVars:
       - key: APP_SECRET
         generateValue: true
+      # Password of admin@eneba.test on this server. Render makes a random one; see it under Environment.
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      # Which websites may call this API (a regex): the Vercel frontend and its preview builds.
+      - key: CORS_ALLOW_ORIGIN
+        value: '^https://keyverse(-[a-z0-9-]+)?\.vercel\.app$'
       - key: DATABASE_URL
         sync: false
       - key: DATABASE_SSL_CA

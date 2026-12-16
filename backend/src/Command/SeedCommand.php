@@ -21,6 +21,7 @@ use App\Service\Search\SearchIndex;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -51,6 +52,9 @@ final class SeedCommand extends Command
         private readonly OrderService $orders,
         private readonly UserRepository $users,
         private readonly SearchIndex $searchIndex,
+        /** On a public server set ADMIN_PASSWORD, so the admin login is not the one written in the README. */
+        #[Autowire('%env(default::ADMIN_PASSWORD)%')]
+        private readonly ?string $adminPasswordFromEnv = null,
     ) {
         parent::__construct();
         $this->slugger = new AsciiSlugger();
@@ -89,7 +93,7 @@ final class SeedCommand extends Command
         $io->table(['Role', 'Email', 'Password'], [
             ['Buyer', self::DEMO_EMAIL, self::DEMO_PASSWORD],
             ['Seller (PixelPeak)', self::SELLER_EMAIL, self::SELLER_PASSWORD],
-            ['Admin', self::ADMIN_EMAIL, self::ADMIN_PASSWORD],
+            ['Admin', self::ADMIN_EMAIL, $this->adminPasswordFromEnv ? '(the ADMIN_PASSWORD env variable)' : self::ADMIN_PASSWORD],
         ]);
 
         return Command::SUCCESS;
@@ -350,7 +354,7 @@ final class SeedCommand extends Command
         $this->em->persist($seller);
 
         $admin = new User(self::ADMIN_EMAIL, 'Store Admin');
-        $admin->setPassword($this->hasher->hashPassword($admin, self::ADMIN_PASSWORD));
+        $admin->setPassword($this->hasher->hashPassword($admin, $this->adminPasswordFromEnv ?: self::ADMIN_PASSWORD));
         $admin->addRole('ROLE_ADMIN');
         $this->em->persist($admin);
 

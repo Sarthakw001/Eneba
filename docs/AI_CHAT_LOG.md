@@ -81,3 +81,18 @@ Below is the conversation as text: my prompts word for word, the agent's message
 3. Every text line on a cover gets a font size that fits its space, based on the letter widths of the fallback fonts. If a text is still too wide at the smallest size, SVG `textLength` squeezes it in, so it can never overflow. Game titles use the same rule, and a short last word ("II") stays on the line above.
 4. Rendered all gift card, points, subscription and some long game covers in Chrome to check them by eye, and added `CoverArtTest` (every text must stay inside the card or the cover).
 5. Opened a pull request with the fix.
+
+---
+
+## Prompt 5 (Sarthak)
+
+> *(screenshot of the header)* also this button at the left most end is not working fix, this also, and raise a PR, i will review it
+
+## Work log
+
+1. The "Categories" button was only a link to `/store` (the same as "All products"), so it seemed to do nothing.
+2. Made it a real button that opens a categories menu with product types, platforms and genres and their product counts. The data comes from `/api/navigation` (new `categories` field).
+3. The menu closes on a choice, a second click, Escape, a click outside or a page change. Keyboard and screen reader friendly (`aria-expanded`, `aria-controls`), responsive.
+4. Checked it with a browser test (open, choose, toggle, Escape, outside click, back button, keyboard, phone) and an API test, then opened a second pull request.
+
+(This log entry is in the first pull request, so the two pull requests do not conflict on this file.)

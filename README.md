@@ -134,7 +134,7 @@ Any future expiry date and any 3-digit CVC. The payment page has buttons that fi
 
 ---
 
-## Deploy for free: Vercel + Render + MariaDB Cloud
+## Deploy: Vercel + Render + MariaDB Cloud
 
 ```mermaid
 flowchart LR
@@ -148,53 +148,6 @@ flowchart LR
 | Frontend (React) | Vercel, Hobby plan | `frontend/vercel.json` |
 | API (Symfony) | Render, free web service | `render.yaml`, `Dockerfile` |
 | Database | MariaDB Cloud, free serverless | `DATABASE_URL` + `DATABASE_SSL_CA` on Render |
-
-Do the steps in this order, because each one needs an address from the step before.
-
-### 1. Database: MariaDB Cloud
-
-MariaDB Cloud has a free serverless database. It sleeps when nobody uses it and wakes up on the first query. The free one has a monthly compute limit; if it is used up, the database pauses until the next month.
-
-1. Sign up at [cloud.mariadb.com](https://cloud.mariadb.com) and launch a new **Serverless** service. Pick a region close to Render's Frankfurt (an EU region).
-2. When the service is ready, open **Connect** and note **host, port, user and password**.
-
-### 2. API: Render
-
-1. On [render.com](https://render.com): **New → Blueprint**, pick this GitHub repo. Render reads `render.yaml` and creates the web service `keyverse-api`.
-2. It asks for two values:
-   ```
-   DATABASE_URL=mysql://USER:PASSWORD@HOST:PORT/eneba?serverVersion=11.4.2-MariaDB&charset=utf8mb4
-   DATABASE_SSL_CA=/etc/ssl/certs/ca-certificates.crt
-   ```
-   - Use the port from the Connect dialog (it is not always 3306).
-   - If the password has special characters (`@ : / ? # %`), URL-encode them, e.g. `@` → `%40`. Simpler: set a password with only letters, numbers, `-` and `_` (MariaDB Cloud wants upper and lower case, a number and a symbol), for example `SET PASSWORD FOR 'USER'@'%' = PASSWORD('Kv-...-X9_');` in the `mariadb` command line.
-   - `DATABASE_SSL_CA` turns on TLS (MariaDB Cloud only accepts encrypted connections). The path is the list of trusted certificates inside the Docker image.
-3. If the database has an IP allowlist: in Render open the service → **Connect → Outbound** and copy the IP ranges, then add them in MariaDB Cloud (security access / allowlist).
-4. On start the container creates the `eneba` database (if the user may), runs the migrations and loads the demo data once (only when the database is empty).
-5. Render makes a random `ADMIN_PASSWORD` (the password of `admin@eneba.test` on this server). Find it under **Environment**.
-
-Check: `https://<your-service>.onrender.com/api/health?deep=1` → `{"status":"ok","database":"ok"}`. Render may add a suffix to the name (the live demo is `keyverse-api-krx7`).
-On the free plan the first request after 15 quiet minutes takes about a minute, because the instance wakes up.
-
-### 3. Frontend: Vercel
-
-1. On [vercel.com](https://vercel.com): **Add New → Project**, import this repo.
-2. **Root Directory:** `frontend` (Vercel then finds `vercel.json`: Vite build, output `dist`, every page goes to `index.html`).
-3. **Environment variable:** `VITE_API_URL` = the Render address, e.g. `https://keyverse-api.onrender.com`.
-4. Name the project **keyverse**, so its address matches `CORS_ALLOW_ORIGIN` on Render (`^https://keyverse(-[a-z0-9-]+)?\.vercel\.app$`, which also allows preview builds). With another name, change that variable on Render.
-
-Every push to `main` deploys again on both Render and Vercel.
-
-### Without an external database
-
-Leave `DATABASE_URL` empty on Render and the container starts its own MariaDB with the demo data. This works right away, but new accounts and orders are lost when the free instance restarts or sleeps.
-
-### Look at the data from your Mac
-
-`mariadb --host HOST --port PORT --user USER -p --ssl-verify-server-cert eneba` (add your IP to the allowlist first, if there is one).
-
----
-
 ## How it works
 
 ### Architecture

@@ -92,42 +92,130 @@ SVG;
 SVG;
     }
 
+    private const FONT = 'Metropolis, Arial, Helvetica, sans-serif';
+
     private function titleBlock(string $title): string
     {
         // Remove the "(PC) Steam Key GLOBAL" part: the cover only shows the game name.
         $name = ProductTitle::baseName($title);
         $lines = $this->wrap($name, 13, 4);
+
+        // One font size for all lines, small enough that the longest line fits the cover.
         $size = \count($lines) >= 3 ? 30 : 36;
+        foreach ($lines as $line) {
+            $size = min($size, self::fitSize($line, 264, $size, 22));
+        }
+
         $out = '';
         // The card shows a platform strip over the bottom of the picture, so the text ends above it.
         $y = 338 - (\count($lines) - 1) * ($size + 2);
         foreach ($lines as $line) {
-            $out .= \sprintf('<text x="18" y="%d" font-family="Metropolis, Arial, Helvetica, sans-serif" font-size="%d" font-weight="900" fill="#fff">%s</text>', $y, $size, htmlspecialchars($line, \ENT_XML1));
+            $out .= $this->text(18, $y, $line, $size, 264, 900);
             $y += $size + 2;
         }
 
         return $out;
     }
 
+    /**
+     * Gift cards, points and subscriptions: a card with the brand, a big value and a small unit,
+     * e.g. "PlayStation Network" / "12" / "MONTHS". Every line is sized to fit inside the card.
+     */
     private function giftCardFace(string $title, string $platformName): string
     {
-        $amount = '';
-        if (preg_match('/(\d+)\s*(EUR|USD|GBP|PLN)/i', $title, $m)) {
-            $amount = ['EUR' => '€', 'USD' => '$', 'GBP' => '£', 'PLN' => 'zł'][strtoupper($m[2])].$m[1];
-        } elseif (preg_match('/(\d+)\s*(Months?|Days?)/i', $title, $m)) {
-            $amount = $m[1].' '.strtoupper(substr($m[2], 0, 1)).strtolower(substr($m[2], 1));
-        } elseif (preg_match('/([\d,]+)\s*([A-Za-z-]*(Points|Coins|Robux|V-Bucks|VP))/i', $title, $m)) {
-            $amount = $m[1];
-        }
-        $brand = htmlspecialchars($platformName, \ENT_XML1);
-        $amount = htmlspecialchars($amount, \ENT_XML1);
+        [$value, $unit] = self::valueAndUnit($title);
 
-        return <<<SVG
-  <rect x="34" y="120" width="232" height="146" rx="14" fill="#fff" fill-opacity="0.16" stroke="#fff" stroke-opacity="0.5" stroke-width="2"/>
-  <text x="54" y="160" font-family="Metropolis, Arial, Helvetica, sans-serif" font-size="20" font-weight="800" fill="#fff">{$brand}</text>
-  <text x="54" y="238" font-family="Metropolis, Arial, Helvetica, sans-serif" font-size="54" font-weight="900" fill="#fff">{$amount}</text>
-  <text x="34" y="318" font-family="Metropolis, Arial, Helvetica, sans-serif" font-size="16" font-weight="800" letter-spacing="2" fill="#fff" fill-opacity="0.8">DIGITAL CODE</text>
-SVG;
+        // Card: x 34..266. Text area inside it: x 54..246 (192 wide).
+        return '<rect x="34" y="112" width="232" height="160" rx="14" fill="#fff" fill-opacity="0.16" stroke="#fff" stroke-opacity="0.5" stroke-width="2"/>'
+            // Same brand size on every card; only very long names get smaller.
+            .$this->text(54, 150, $platformName, self::fitSize($platformName, 192, 18, 12), 192, 800)
+            .$this->text(54, 222, $value, self::fitSize($value, 192, 60, 28), 192, 900)
+            .$this->text(54, 252, $unit, self::fitSize($unit, 192, 17, 11, 2), 192, 800, 2, 0.85)
+            .$this->text(34, 318, 'DIGITAL CODE', 16, 232, 800, 2, 0.8);
+    }
+
+    /**
+     * Splits a product title into a short value and its unit for the card face.
+     * "Steam Wallet Gift Card 20 EUR" -> ["€20", "GIFT CARD"], "... 12 Months" -> ["12", "MONTHS"],
+     * "Fortnite 2800 V-Bucks" -> ["2,800", "V-BUCKS"].
+     *
+     * @return array{0: string, 1: string}
+     */
+    public static function valueAndUnit(string $title): array
+    {
+        if (preg_match('/(\d+)\s*(EUR|USD|GBP|PLN)\b/i', $title, $m)) {
+            $symbol = ['EUR' => '€', 'USD' => '$', 'GBP' => '£', 'PLN' => 'zł '][strtoupper($m[2])];
+
+            return [$symbol.$m[1], 'GIFT CARD'];
+        }
+        if (preg_match('/(\d+)\s*(Months?|Days?)\b/i', $title, $m)) {
+            return [$m[1], strtoupper($m[2])];
+        }
+        if (preg_match('/([\d,]+)\s*((?:FC\s+)?Points|Coins|Robux|V-Bucks|VP)\b/i', $title, $m)) {
+            return [number_format((int) str_replace(',', '', $m[1])), strtoupper($m[2])];
+        }
+
+        return ['', ''];
+    }
+
+    /**
+     * Estimated width of a text in a bold sans-serif font, in SVG units.
+     * The SVG is shown as an <img>, so the browser uses a system font (Arial/Helvetica);
+     * per-letter widths are taken from those fonts, plus a small safety margin.
+     */
+    public static function estimateWidth(string $text, float $fontSize, float $letterSpacing = 0): float
+    {
+        $em = 0.0;
+        $chars = mb_str_split($text);
+        foreach ($chars as $char) {
+            // Widths in "em" of Helvetica/Arial Bold, grouped.
+            $em += match (true) {
+                str_contains(" .,:;'!|iIjl", $char) => 0.28,
+                str_contains('ftrJ-', $char) => 0.36,
+                str_contains('MW', $char) => 0.9,
+                str_contains('mw@%', $char) => 0.86,
+                ctype_digit($char) || '€' === $char || '£' === $char || '$' === $char => 0.56,
+                ctype_upper($char) => 0.72,
+                default => 0.58,
+            };
+        }
+
+        return ($em * $fontSize + $letterSpacing * max(0, \count($chars) - 1)) * 1.05;
+    }
+
+    /** Biggest font size from $max down to $min that fits $text into $maxWidth. */
+    public static function fitSize(string $text, float $maxWidth, int $max, int $min, float $letterSpacing = 0): int
+    {
+        for ($size = $max; $size > $min; --$size) {
+            if (self::estimateWidth($text, $size, $letterSpacing) <= $maxWidth) {
+                return $size;
+            }
+        }
+
+        return $min;
+    }
+
+    /**
+     * One <text> line. If the text is still too wide at the smallest size, textLength
+     * squeezes it into the space, so it can never run out of the card.
+     */
+    private function text(int $x, int $y, string $text, int $size, int $maxWidth, int $weight, float $letterSpacing = 0, float $opacity = 1.0): string
+    {
+        if ('' === $text) {
+            return '';
+        }
+        $squeeze = self::estimateWidth($text, $size, $letterSpacing) > $maxWidth
+            ? \sprintf(' textLength="%d" lengthAdjust="spacingAndGlyphs"', $maxWidth)
+            : '';
+
+        return \sprintf(
+            '<text x="%d" y="%d" font-family="%s" font-size="%d" font-weight="%d"%s%s fill="#fff"%s>%s</text>',
+            $x, $y, self::FONT, $size, $weight,
+            $letterSpacing > 0 ? \sprintf(' letter-spacing="%s"', $letterSpacing) : '',
+            $squeeze,
+            $opacity < 1 ? \sprintf(' fill-opacity="%.2f"', $opacity) : '',
+            htmlspecialchars($text, \ENT_XML1),
+        );
     }
 
     /** @return list<string> */
@@ -136,7 +224,9 @@ SVG;
         $lines = [];
         $line = '';
         foreach (preg_split('/\s+/', $text) ?: [] as $word) {
-            if ('' !== $line && mb_strlen($line.' '.$word) > $width) {
+            $next = mb_strlen($line.' '.$word);
+            // A short last word ("II", "VI") stays on the line instead of being left alone below.
+            if ('' !== $line && $next > $width && !(mb_strlen($word) <= 3 && $next <= $width + 3)) {
                 $lines[] = $line;
                 $line = $word;
             } else {

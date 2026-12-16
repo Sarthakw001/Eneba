@@ -8,7 +8,9 @@ Many sellers offer the same product, the buyer compares their offers, pays (simu
 - **Frontend:** React 19 + TypeScript (Vite), React Router, TanStack Query
 - **Backend:** PHP 8.3, Symfony 7.4 (REST API), Doctrine ORM
 - **Database:** MariaDB
-- **Live demo:** _add the Render URL here after deploying_
+- **Live demo:** https://keyverse-hazel.vercel.app
+  - API: https://keyverse-api-krx7.onrender.com ([health check](https://keyverse-api-krx7.onrender.com/api/health?deep=1))
+  - Free hosting: if nobody used it for 15 minutes, the first page load takes about a minute while the API wakes up.
 - **Demo accounts** (the login page can fill them in for you):
 
   | Role | Email | Password | What you can do |
@@ -165,13 +167,13 @@ MariaDB Cloud has a free serverless database. It sleeps when nobody uses it and 
    DATABASE_SSL_CA=/etc/ssl/certs/ca-certificates.crt
    ```
    - Use the port from the Connect dialog (it is not always 3306).
-   - If the password has special characters (`@ : / ? # %`), URL-encode them, e.g. `@` → `%40`.
+   - If the password has special characters (`@ : / ? # %`), URL-encode them, e.g. `@` → `%40`. Simpler: set a password with only letters, numbers, `-` and `_` (MariaDB Cloud wants upper and lower case, a number and a symbol), for example `SET PASSWORD FOR 'USER'@'%' = PASSWORD('Kv-...-X9_');` in the `mariadb` command line.
    - `DATABASE_SSL_CA` turns on TLS (MariaDB Cloud only accepts encrypted connections). The path is the list of trusted certificates inside the Docker image.
 3. If the database has an IP allowlist: in Render open the service → **Connect → Outbound** and copy the IP ranges, then add them in MariaDB Cloud (security access / allowlist).
 4. On start the container creates the `eneba` database (if the user may), runs the migrations and loads the demo data once (only when the database is empty).
 5. Render makes a random `ADMIN_PASSWORD` (the password of `admin@eneba.test` on this server). Find it under **Environment**.
 
-Check: `https://keyverse-api.onrender.com/api/health?deep=1` → `{"status":"ok","database":"ok"}`.
+Check: `https://<your-service>.onrender.com/api/health?deep=1` → `{"status":"ok","database":"ok"}`. Render may add a suffix to the name (the live demo is `keyverse-api-krx7`).
 On the free plan the first request after 15 quiet minutes takes about a minute, because the instance wakes up.
 
 ### 3. Frontend: Vercel
